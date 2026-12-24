@@ -11,7 +11,7 @@ Item {
 
     // KConfigXT Bağlantıları
     property alias cfg_dateFormat: dateFormatBox.currentIndex
-    property alias cfg_dateFontFamily: fontBox.currentText
+    property string cfg_dateFontFamily: "Segoe UI"
     property alias cfg_dateFontScale: dateScaleSlider.value
     property alias cfg_dateIsland: dateIslandSwitch.checked
     property alias cfg_dateShadow: dateShadowSwitch.checked
@@ -20,16 +20,11 @@ Item {
     property alias cfg_dateCapsuleRadius: capsuleRadiusSlider.value
     property alias cfg_dateCustomTextColor: customTextPicker.chosenColor
 
-    // Koordinat ve Boyut Bağlayıcıları (Enjeksiyon Hatalarını Önler)
-    property alias cfg_dateCol: dateColStorage.value
-    property alias cfg_dateRow: dateRowStorage.value
-    property alias cfg_dateSpanX: dateSpanXStorage.value
-    property alias cfg_dateSpanY: dateSpanYStorage.value
-
-    SpinBox { id: dateColStorage; visible: false; from: 0; to: 12 }
-    SpinBox { id: dateRowStorage; visible: false; from: 0; to: 8 }
-    SpinBox { id: dateSpanXStorage; visible: false; from: 1; to: 12 }
-    SpinBox { id: dateSpanYStorage; visible: false; from: 1; to: 8 }
+    // Koordinat ve Boyut Bağlayıcıları (Serbest koordinatları kırpmadan korur)
+    property int cfg_dateCol
+    property int cfg_dateRow
+    property int cfg_dateSpanX
+    property int cfg_dateSpanY
 
     Kirigami.FormLayout {
         anchors.fill: parent
@@ -50,7 +45,8 @@ Item {
             id: fontBox
             Kirigami.FormData.label: "Yazı Tipi (Font):"
             model: Qt.fontFamilies()
-            currentIndex: Math.max(0, model.indexOf(plasmoid.configuration.dateFontFamily))
+            currentIndex: Math.max(0, model.indexOf(rootItem.cfg_dateFontFamily))
+            onActivated: rootItem.cfg_dateFontFamily = currentText
         }
 
         Slider {

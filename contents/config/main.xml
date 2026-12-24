@@ -24,8 +24,8 @@
       <default>#1e293b</default>
     </entry>
     <entry name="cardGradientAngle" type="Int">
-      <!-- 0: Dikey (Yukarıdan Aşağı), 1: Yatay (Soldan Sağa), 2: Çapraz (Sol-Üstten Sağ-Alta) -->
-      <default>2</default>
+      <!-- 0: Dikey (Yukarıdan Aşağı), 1: Yatay (Soldan Sağa) -->
+      <default>0</default>
     </entry>
   </group>
 

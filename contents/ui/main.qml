@@ -139,7 +139,7 @@ PlasmoidItem {
     function fetchWeatherData() {
         var lat = Plasmoid.configuration.selectedLat;
         var lon = Plasmoid.configuration.selectedLon;
-        if (!lat || !lon) return;
+        if (lat === undefined || lon === undefined || isNaN(lat) || isNaN(lon)) return;
 
         var weatherUrl = "https://api.open-meteo.com/v1/forecast?latitude=" + 
                          lat + "&longitude=" + lon + "&current=temperature_2m,relative_humidity_2m,wind_speed_10m,weather_code,is_day&daily=weather_code,temperature_2m_max,temperature_2m_min&timezone=auto";
@@ -148,25 +148,29 @@ PlasmoidItem {
         wXhr.open("GET", weatherUrl);
         wXhr.onreadystatechange = function() {
             if (wXhr.readyState === XMLHttpRequest.DONE && wXhr.status === 200) {
-                var res = JSON.parse(wXhr.responseText);
-                if (res.current) {
-                    isCurrentDay = (res.current.is_day === 1);
-                    currentWeatherCode = res.current.weather_code;
-                    currentTemp = Math.round(res.current.temperature_2m) + "°C";
-                    weatherIconSource = mapToLocalSvgIcon(res.current.weather_code, isCurrentDay);
-                    humidity = "%" + res.current.relative_humidity_2m;
-                    windSpeed = Math.round(res.current.wind_speed_10m) + " km/h";
-                }
-                if (res.daily && res.daily.time) {
-                    var upcoming = [];
-                    for (var i = 1; i < Math.min(4, res.daily.time.length); i++) {
-                        upcoming.push({
-                            day: getDayNameFromDateStr(res.daily.time[i]),
-                            max: Math.round(res.daily.temperature_2m_max[i]) + "°C",
-                            icon: mapToLocalSvgIcon(res.daily.weather_code[i], true)
-                        });
+                try {
+                    var res = JSON.parse(wXhr.responseText);
+                    if (res.current) {
+                        isCurrentDay = (res.current.is_day === 1);
+                        currentWeatherCode = res.current.weather_code;
+                        currentTemp = Math.round(res.current.temperature_2m) + "°C";
+                        weatherIconSource = mapToLocalSvgIcon(res.current.weather_code, isCurrentDay);
+                        humidity = "%" + res.current.relative_humidity_2m;
+                        windSpeed = Math.round(res.current.wind_speed_10m) + " km/h";
                     }
-                    dailyForecast = upcoming;
+                    if (res.daily && res.daily.time) {
+                        var upcoming = [];
+                        for (var i = 1; i < Math.min(4, res.daily.time.length); i++) {
+                            upcoming.push({
+                                day: getDayNameFromDateStr(res.daily.time[i]),
+                                max: Math.round(res.daily.temperature_2m_max[i]) + "°C",
+                                icon: mapToLocalSvgIcon(res.daily.weather_code[i], true)
+                            });
+                        }
+                        dailyForecast = upcoming;
+                    }
+                } catch (e) {
+                    console.warn("kglassc: hava durumu verisi ayrıştırılamadı:", e);
                 }
             }
         };
@@ -333,8 +337,8 @@ PlasmoidItem {
                     var pt = mapToItem(root, mouse.x, mouse.y);
                     var diffCol = Math.round((pt.x - startRootX) / root.cellWidth);
                     var diffRow = Math.round((pt.y - startRootY) / root.cellHeight);
-                    var nextCol = Math.max(0, Math.min(root.gridCols - 1, originCol + diffCol));
-                    var nextRow = Math.max(0, Math.min(root.gridRows - 1, originRow + diffRow));
+                    var nextCol = originCol + diffCol;
+                    var nextRow = originRow + diffRow;
 
                     if (blockContainer.liveCol !== nextCol) blockContainer.liveCol = nextCol;
                     if (blockContainer.liveRow !== nextRow) blockContainer.liveRow = nextRow;
@@ -376,11 +380,11 @@ PlasmoidItem {
                         var addCols = Math.round((pt.x - startRootX) / root.cellWidth);
                         var addRows = Math.round((pt.y - startRootY) / root.cellHeight);
 
-                        var nextSpanX = Math.max(1, Math.min(root.gridCols, startSpanX + addCols));
-                        var nextSpanY = Math.max(1, Math.min(root.gridRows, startSpanY + addRows));
+                        var nextSpanX = Math.max(1, startSpanX + addCols);
+                        var nextSpanY = Math.max(1, startSpanY + addRows);
 
                         if (blockContainer.liveSpanX !== nextSpanX) blockContainer.liveSpanX = nextSpanX;
-                        if (blockContainer.liveRow !== nextSpanY) blockContainer.liveRow = nextSpanY;
+                        if (blockContainer.liveSpanY !== nextSpanY) blockContainer.liveSpanY = nextSpanY;
                     }
                     onReleased: {
                         blockContainer.z = (blockPrefix === "weather" ? 15 : (blockPrefix === "clock" ? 5 : 8));
@@ -761,9 +765,12 @@ PlasmoidItem {
                     enabled: !Plasmoid.configuration.editMode
                     z: 30
                     onClicked: {
-                        var lat = Plasmoid.configuration.selectedLat;
-                        var lon = Plasmoid.configuration.selectedLon;
-                        Qt.openUrlExternally("https://open-meteo.com/en/docs?latitude=" + lat + "&longitude=" + lon);
+                        var lat = Number(Plasmoid.configuration.selectedLat);
+                        var lon = Number(Plasmoid.configuration.selectedLon);
+                        if (isNaN(lat) || isNaN(lon)) return;
+                        var localePath = (Plasmoid.configuration.language === "en") ? "" : "tr-TR/";
+                        var url = "https://weather.com/" + localePath + "weather/today/l/" + lat.toFixed(4) + "," + lon.toFixed(4);
+                        Qt.openUrlExternally(url);
                     }
                 }
 
@@ -774,9 +781,49 @@ PlasmoidItem {
                     spacing: 4
                     z: 10
 
+                    // Klasik Üst Dizilim (Küçük İkon, Ortalı)
+                    ColumnLayout {
+                        Layout.fillWidth: true
+                        visible: Plasmoid.configuration.weatherLayoutType === 0
+                        spacing: 2
+
+                        Image {
+                            source: root.weatherIconSource
+                            sourceSize.width: 128; sourceSize.height: 128
+                            fillMode: Image.PreserveAspectFit
+                            Layout.preferredWidth: Math.min(48, weatherGridItem.width * 0.28, weatherGridItem.height * 0.24)
+                            Layout.preferredHeight: Layout.preferredWidth
+                            Layout.alignment: Qt.AlignHCenter
+                        }
+
+                        Text {
+                            text: root.currentTemp
+                            font.weight: Font.Bold
+                            color: weatherGridItem.activeTextColor
+                            font.family: Plasmoid.configuration.weatherFontFamily
+                            Layout.fillWidth: true
+                            horizontalAlignment: Text.AlignHCenter
+                            font.pixelSize: Math.min(34, weatherGridItem.height * 0.22) * Plasmoid.configuration.weatherFontScale
+                            fontSizeMode: Text.Fit
+                            minimumPixelSize: 16
+                        }
+
+                        Text {
+                            text: root.getCleanCityName()
+                            font.pixelSize: Math.max(10, 12 * Plasmoid.configuration.weatherFontScale)
+                            color: Qt.rgba(weatherGridItem.activeTextColor.r, weatherGridItem.activeTextColor.g, weatherGridItem.activeTextColor.b, 0.85)
+                            font.family: Plasmoid.configuration.weatherFontFamily
+                            Layout.fillWidth: true
+                            horizontalAlignment: Text.AlignHCenter
+                            elide: Text.ElideRight
+                        }
+                    }
+
+                    // Modern Üst Dizilim (Sol Üst Büyük İkon & Sağ Derece)
                     RowLayout {
                         Layout.fillWidth: true
                         Layout.preferredHeight: Math.max(54, weatherGridItem.height * 0.38)
+                        visible: Plasmoid.configuration.weatherLayoutType !== 0
                         spacing: 6
 
                         Image {

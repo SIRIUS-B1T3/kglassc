@@ -13,10 +13,10 @@ Item {
     property alias cfg_weatherLayoutType: layoutTypeBox.currentIndex
     property alias cfg_weatherDynamicColor: dynamicColorSwitch.checked
     property alias cfg_selectedLocationLabel: selectedLocText.text
-    property alias cfg_selectedLat: latStorage.text
-    property alias cfg_selectedLon: lonStorage.text
+    property double cfg_selectedLat: 40.9839
+    property double cfg_selectedLon: 37.8764
     property alias cfg_updateInterval: intervalSpin.value
-    property alias cfg_weatherFontFamily: fontBox.currentText
+    property string cfg_weatherFontFamily: "Segoe UI"
     property alias cfg_weatherFontScale: weatherScaleSlider.value
     property alias cfg_weatherIsland: weatherIslandSwitch.checked
     property alias cfg_weatherShadow: weatherShadowSwitch.checked
@@ -34,6 +34,9 @@ Item {
     property var cfg_cardBorderColor
     property var cfg_cardBorderWidth
     property var cfg_cardShadow
+    property var cfg_cardUseGradient
+    property var cfg_cardColor2
+    property var cfg_cardGradientAngle
 
     property var cfg_clockStyle
     property var cfg_analogStyle
@@ -83,28 +86,29 @@ Item {
         xhr.onreadystatechange = function() {
             if (xhr.readyState === XMLHttpRequest.DONE && xhr.status === 200) {
                 searchResultsModel.clear();
-                var res = JSON.parse(xhr.responseText);
-                if (res.results) {
-                    for (var i = 0; i < res.results.length; i++) {
-                        var item = res.results[i];
-                        var parts = [];
-                        if (item.country) parts.push(item.country);
-                        if (item.admin1) parts.push(item.admin1);
-                        if (item.name && item.name !== item.admin1) parts.push(item.name);
-                        searchResultsModel.append({
-                            fullLabel: parts.join(", "),
-                            lat: item.latitude,
-                            lon: item.longitude
-                        });
+                try {
+                    var res = JSON.parse(xhr.responseText);
+                    if (res.results) {
+                        for (var i = 0; i < res.results.length; i++) {
+                            var item = res.results[i];
+                            var parts = [];
+                            if (item.country) parts.push(item.country);
+                            if (item.admin1) parts.push(item.admin1);
+                            if (item.name && item.name !== item.admin1) parts.push(item.name);
+                            searchResultsModel.append({
+                                fullLabel: parts.join(", "),
+                                lat: item.latitude,
+                                lon: item.longitude
+                            });
+                        }
                     }
+                } catch (e) {
+                    console.warn("kglassc: konum arama sonucu ayrıştırılamadı:", e);
                 }
             }
         };
         xhr.send();
     }
-
-    TextField { id: latStorage; visible: false }
-    TextField { id: lonStorage; visible: false }
 
     Kirigami.FormLayout {
         anchors.fill: parent
@@ -116,7 +120,6 @@ Item {
                 "Klasik (Küçük İkon, Ortalı)",
                 "Modern (Sol Üst Büyük İkon & Sağ Derece)"
             ]
-            currentIndex: plasmoid.configuration.weatherLayoutType
         }
 
         ColumnLayout {
@@ -151,8 +154,8 @@ Item {
                     text: model.fullLabel
                     onClicked: {
                         selectedLocText.text = model.fullLabel;
-                        latStorage.text = model.lat.toString();
-                        lonStorage.text = model.lon.toString();
+                        rootItem.cfg_selectedLat = model.lat;
+                        rootItem.cfg_selectedLon = model.lon;
                         searchResultsModel.clear();
                         searchInput.text = "";
                     }
@@ -172,7 +175,8 @@ Item {
             id: fontBox
             Kirigami.FormData.label: "Yazı Tipi (Font):"
             model: Qt.fontFamilies()
-            currentIndex: Math.max(0, model.indexOf(plasmoid.configuration.weatherFontFamily))
+            currentIndex: Math.max(0, model.indexOf(rootItem.cfg_weatherFontFamily))
+            onActivated: rootItem.cfg_weatherFontFamily = currentText
         }
 
         Slider {

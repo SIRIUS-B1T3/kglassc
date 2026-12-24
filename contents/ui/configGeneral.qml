@@ -18,8 +18,7 @@ KCM.SimpleKCM {
     property alias cfg_cardBorderWidth: cardBorderWidthSlider.value
     property alias cfg_cardBorderColor: cardBorderColorBtn.selectedColor
     property alias cfg_cardShadow: cardShadowSwitch.checked
-    property alias cfg_language: languageCombo.currentValue
-    property alias cfg_updateInterval: updateIntervalSpin.value
+    property string cfg_language: "tr"
 
     ColorDialog {
         id: colorDialog1
@@ -76,7 +75,7 @@ KCM.SimpleKCM {
 
             QQC2.Button {
                 id: cardColorBtn
-                property color selectedColor: Plasmoid.configuration.cardColor || "#1e293b"
+                property color selectedColor: "#ffffff"
                 text: i18n("Renk Seç...")
                 onClicked: {
                     colorDialog1.selectedColor = selectedColor
@@ -98,7 +97,7 @@ KCM.SimpleKCM {
 
             QQC2.Button {
                 id: cardColor2Btn
-                property color selectedColor: Plasmoid.configuration.cardColor2 || "#0f172a"
+                property color selectedColor: "#1e293b"
                 text: i18n("Renk Seç...")
                 onClicked: {
                     colorDialog2.selectedColor = selectedColor
@@ -163,7 +162,7 @@ KCM.SimpleKCM {
 
             QQC2.Button {
                 id: cardBorderColorBtn
-                property color selectedColor: Plasmoid.configuration.cardBorderColor || "#ffffff"
+                property color selectedColor: "#ffffff"
                 text: i18n("Renk Seç...")
                 onClicked: {
                     borderDialog.selectedColor = selectedColor
@@ -205,14 +204,8 @@ KCM.SimpleKCM {
                 { "text": i18n("Türkçe"), "value": "tr" },
                 { "text": i18n("English"), "value": "en" }
             ]
-        }
-
-        QQC2.SpinBox {
-            id: updateIntervalSpin
-            Kirigami.FormData.label: i18n("Yenileme (dk):")
-            from: 5
-            to: 180
-            stepSize: 5
+            currentIndex: root.cfg_language === "en" ? 1 : 0
+            onActivated: root.cfg_language = currentValue
         }
     }
 }

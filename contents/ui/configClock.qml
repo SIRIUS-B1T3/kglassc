@@ -12,7 +12,7 @@ Item {
     // KConfigXT Bağlantıları
     property alias cfg_clockStyle: clockTypeBox.currentIndex
     property alias cfg_analogStyle: analogTypeBox.currentIndex
-    property alias cfg_clockFontFamily: fontBox.currentText
+    property string cfg_clockFontFamily: "Segoe UI"
     property alias cfg_clockFontScale: clockScaleSlider.value
     property alias cfg_clockIsland: clockIslandSwitch.checked
     property alias cfg_clockShadow: clockShadowSwitch.checked
@@ -21,16 +21,11 @@ Item {
     property alias cfg_clockCapsuleRadius: capsuleRadiusSlider.value
     property alias cfg_clockCustomTextColor: customTextPicker.chosenColor
 
-    // Koordinat ve Boyut Bağlayıcıları (Enjeksiyon Hatalarını Önler)
-    property alias cfg_clockCol: clockColStorage.value
-    property alias cfg_clockRow: clockRowStorage.value
-    property alias cfg_clockSpanX: clockSpanXStorage.value
-    property alias cfg_clockSpanY: clockSpanYStorage.value
-
-    SpinBox { id: clockColStorage; visible: false; from: 0; to: 12 }
-    SpinBox { id: clockRowStorage; visible: false; from: 0; to: 8 }
-    SpinBox { id: clockSpanXStorage; visible: false; from: 1; to: 12 }
-    SpinBox { id: clockSpanYStorage; visible: false; from: 1; to: 8 }
+    // Koordinat ve Boyut Bağlayıcıları (Serbest koordinatları kırpmadan korur)
+    property int cfg_clockCol
+    property int cfg_clockRow
+    property int cfg_clockSpanX
+    property int cfg_clockSpanY
 
     Kirigami.FormLayout {
         anchors.fill: parent
@@ -52,7 +47,8 @@ Item {
             id: fontBox
             Kirigami.FormData.label: "Yazı Tipi (Font):"
             model: Qt.fontFamilies()
-            currentIndex: Math.max(0, model.indexOf(plasmoid.configuration.clockFontFamily))
+            currentIndex: Math.max(0, model.indexOf(rootItem.cfg_clockFontFamily))
+            onActivated: rootItem.cfg_clockFontFamily = currentText
         }
 
         Slider {

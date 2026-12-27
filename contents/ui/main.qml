@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Layouts
 import QtQuick.Effects
+import org.kde.kirigami as Kirigami
 import org.kde.plasma.plasmoid
 
 PlasmoidItem {
@@ -12,12 +13,44 @@ PlasmoidItem {
     implicitWidth: 380
     implicitHeight: 240
 
-    // 12 Sütun x 8 Satır Mikro Izgara Matrisi
+    // Kart Boyutuna Duyarlı (Responsive) Ölçekleme & 12x8 Mikro Izgara Matrisi
     readonly property int gridCols: 12
     readonly property int gridRows: 8
-    readonly property real marginOffset: 12
-    readonly property real cellWidth: (root.width - (marginOffset * 2)) / gridCols
-    readonly property real cellHeight: (root.height - (marginOffset * 2)) / gridRows
+    readonly property real cardMinDim: Math.max(1, Math.min(root.width, root.height))
+    readonly property real uiScale: Math.max(0.6, Math.min(2.2, Math.min(root.width / 380, root.height / 240)))
+    readonly property real marginOffset: Math.max(4, Math.min(18, Math.round(cardMinDim * 0.042)))
+    readonly property real cellWidth: Math.max(1, (root.width - (marginOffset * 2)) / gridCols)
+    readonly property real cellHeight: Math.max(1, (root.height - (marginOffset * 2)) / gridRows)
+    readonly property real effectiveCardRadius: Math.min(Plasmoid.configuration.cardRadius, cardMinDim / 2)
+
+    // Aydınlık / Karanlık Sistem Teması Uyumu
+    // themeMode: 0 = Otomatik (Sistem), 1 = Aydınlık, 2 = Karanlık, 3 = Özel Renkler
+    readonly property int themeMode: Plasmoid.configuration.themeMode !== undefined ? Plasmoid.configuration.themeMode : 0
+    readonly property bool isCustomTheme: themeMode === 3
+    readonly property bool systemIsDark: {
+        var bg = Kirigami.Theme.backgroundColor;
+        return (0.299 * bg.r + 0.587 * bg.g + 0.114 * bg.b) < 0.5;
+    }
+    readonly property bool isDarkTheme: (themeMode === 2) || (themeMode === 0 && systemIsDark)
+
+    readonly property color effectiveCardColor: isCustomTheme
+        ? Plasmoid.configuration.cardColor
+        : (isDarkTheme ? "#0f172a" : "#ffffff")
+    readonly property color effectiveCardColor2: isCustomTheme
+        ? (Plasmoid.configuration.cardColor2 !== undefined ? Plasmoid.configuration.cardColor2 : Plasmoid.configuration.cardColor)
+        : (isDarkTheme ? "#1e293b" : "#e2e8f0")
+    readonly property color effectiveCardBorderColor: isCustomTheme
+        ? Plasmoid.configuration.cardBorderColor
+        : (isDarkTheme ? "#94a3b8" : "#ffffff")
+    readonly property real effectiveCardBorderAlpha: isCustomTheme ? 0.6 : (isDarkTheme ? 0.24 : 0.65)
+    readonly property color effectiveTextColor: isDarkTheme ? "#f8fafc" : "#1e293b"
+    readonly property color effectiveSubtleSurface: isDarkTheme ? Qt.rgba(1, 1, 1, 0.11) : Qt.rgba(0, 0, 0, 0.07)
+    readonly property color effectiveCapsuleBorder: isDarkTheme ? Qt.rgba(1, 1, 1, 0.18) : Qt.rgba(1, 1, 1, 0.45)
+    readonly property color effectiveCardShadowColor: isDarkTheme ? Qt.rgba(0, 0, 0, 0.48) : Qt.rgba(0, 0, 0, 0.22)
+
+    function isColorDark(c) {
+        return (0.299 * c.r + 0.587 * c.g + 0.114 * c.b) < 0.52;
+    }
 
     property string currentTemp: "--°C"
     property int currentWeatherCode: 0
@@ -29,6 +62,43 @@ PlasmoidItem {
     property string humidity: "--"
     property var currentTime: new Date()
     property var dailyForecast: []
+    property string latestReleaseTag: ""
+    property bool updateAvailable: false
+
+    function compareVersions(a, b) {
+        var pa = String(a || "0").replace(/^v/i, "").split(".");
+        var pb = String(b || "0").replace(/^v/i, "").split(".");
+        var len = Math.max(pa.length, pb.length);
+        for (var i = 0; i < len; i++) {
+            var na = parseInt(pa[i] || "0", 10) || 0;
+            var nb = parseInt(pb[i] || "0", 10) || 0;
+            if (na > nb) return 1;
+            if (na < nb) return -1;
+        }
+        return 0;
+    }
+
+    function checkForReleaseUpdate() {
+        if (!Plasmoid.configuration.autoCheckUpdates) return;
+        var xhr = new XMLHttpRequest();
+        xhr.open("GET", "https://api.github.com/repos/SIRIUS-B1T3/kglassc/releases/latest");
+        xhr.setRequestHeader("Accept", "application/vnd.github+json");
+        xhr.onreadystatechange = function() {
+            if (xhr.readyState === XMLHttpRequest.DONE && xhr.status === 200) {
+                try {
+                    var res = JSON.parse(xhr.responseText);
+                    if (res && res.tag_name) {
+                        latestReleaseTag = res.tag_name;
+                        var currentVer = (Plasmoid.metaData && Plasmoid.metaData.version) ? Plasmoid.metaData.version : "1.1.0";
+                        updateAvailable = compareVersions(res.tag_name, currentVer) > 0;
+                    }
+                } catch (e) {
+                    console.warn("kglassc: güncelleme kontrolü ayrıştırılamadı:", e);
+                }
+            }
+        };
+        xhr.send();
+    }
 
     // Sinodik Ay Evresi Hesaplayıcı
     function getMoonPhaseIcon() {
@@ -177,7 +247,10 @@ PlasmoidItem {
         wXhr.send();
     }
 
-    Component.onCompleted: fetchWeatherData()
+    Component.onCompleted: {
+        fetchWeatherData();
+        checkForReleaseUpdate();
+    }
 
     Connections {
         target: Plasmoid.configuration
@@ -196,27 +269,27 @@ PlasmoidItem {
             Rectangle {
                 id: glassBase
                 anchors.fill: parent
-                radius: Plasmoid.configuration.cardRadius
+                radius: root.effectiveCardRadius
 
                 gradient: Gradient {
                     orientation: (Plasmoid.configuration.cardGradientAngle === 1) ? Gradient.Horizontal : Gradient.Vertical
 
                     GradientStop {
                         position: 0.0
-                        color: Qt.rgba(Plasmoid.configuration.cardColor.r, Plasmoid.configuration.cardColor.g, Plasmoid.configuration.cardColor.b, Plasmoid.configuration.cardOpacity)
+                        color: Qt.rgba(root.effectiveCardColor.r, root.effectiveCardColor.g, root.effectiveCardColor.b, Plasmoid.configuration.cardOpacity)
                     }
                     GradientStop {
                         position: 1.0
                         color: {
-                            if (Plasmoid.configuration.cardUseGradient && Plasmoid.configuration.cardColor2 !== undefined) {
-                                return Qt.rgba(Plasmoid.configuration.cardColor2.r, Plasmoid.configuration.cardColor2.g, Plasmoid.configuration.cardColor2.b, Plasmoid.configuration.cardOpacity);
+                            if (Plasmoid.configuration.cardUseGradient) {
+                                return Qt.rgba(root.effectiveCardColor2.r, root.effectiveCardColor2.g, root.effectiveCardColor2.b, Plasmoid.configuration.cardOpacity);
                             }
-                            return Qt.rgba(Plasmoid.configuration.cardColor.r, Plasmoid.configuration.cardColor.g, Plasmoid.configuration.cardColor.b, Plasmoid.configuration.cardOpacity);
+                            return Qt.rgba(root.effectiveCardColor.r, root.effectiveCardColor.g, root.effectiveCardColor.b, Plasmoid.configuration.cardOpacity);
                         }
                     }
                 }
 
-                border.color: Qt.rgba(Plasmoid.configuration.cardBorderColor.r, Plasmoid.configuration.cardBorderColor.g, Plasmoid.configuration.cardBorderColor.b, 0.6)
+                border.color: Qt.rgba(root.effectiveCardBorderColor.r, root.effectiveCardBorderColor.g, root.effectiveCardBorderColor.b, root.effectiveCardBorderAlpha)
                 border.width: Plasmoid.configuration.cardBorderWidth
             }
 
@@ -227,7 +300,7 @@ PlasmoidItem {
                 blur: 0.85
                 blurMax: 48
                 shadowEnabled: Plasmoid.configuration.cardShadow
-                shadowColor: Qt.rgba(0, 0, 0, 0.22)
+                shadowColor: root.effectiveCardShadowColor
                 shadowBlur: 0.7
                 shadowVerticalOffset: 6
             }
@@ -288,11 +361,11 @@ PlasmoidItem {
             Rectangle {
                 id: innerCapsule
                 anchors.fill: parent
-                anchors.margins: 3
+                anchors.margins: Math.max(2, Math.round(3 * root.uiScale))
                 visible: blockContainer.isIsland
-                radius: blockContainer.capsuleRadius
+                radius: Math.min(blockContainer.capsuleRadius, Math.min(width, height) / 2)
                 color: Qt.rgba(blockContainer.capsuleColor.r, blockContainer.capsuleColor.g, blockContainer.capsuleColor.b, blockContainer.capsuleOpacity)
-                border.color: Qt.rgba(1, 1, 1, 0.4)
+                border.color: root.effectiveCapsuleBorder
                 border.width: 1.2
             }
 
@@ -404,38 +477,50 @@ PlasmoidItem {
             blockPrefix: "clock"
             isIsland: Plasmoid.configuration.clockIsland
             enableShadow: Plasmoid.configuration.clockShadow
-            capsuleColor: Plasmoid.configuration.clockCapsuleColor
+            capsuleColor: root.isCustomTheme
+                          ? Plasmoid.configuration.clockCapsuleColor
+                          : (root.isDarkTheme ? "#1e293b" : "#e0f2fe")
             capsuleOpacity: Plasmoid.configuration.clockCapsuleOpacity
             capsuleRadius: Plasmoid.configuration.clockCapsuleRadius
-            activeTextColor: Plasmoid.configuration.clockCustomTextColor
+            activeTextColor: root.isCustomTheme
+                             ? Plasmoid.configuration.clockCustomTextColor
+                             : (clockGridItem.isIsland
+                                ? (root.isColorDark(clockGridItem.capsuleColor) ? "#f8fafc" : "#0f172a")
+                                : root.effectiveTextColor)
 
             Item {
                 anchors.fill: parent
-                anchors.margins: 6
+                anchors.margins: Math.max(3, Math.round(6 * root.uiScale))
                 clip: true
 
                 Text {
-                    anchors.centerIn: parent
+                    anchors.fill: parent
                     visible: Plasmoid.configuration.clockStyle === 0
                     text: Qt.formatTime(root.currentTime, "hh:mm")
                     font.weight: Font.Light
                     font.family: Plasmoid.configuration.clockFontFamily
                     color: clockGridItem.activeTextColor
-                    font.pixelSize: Math.min(parent.height * 0.75, parent.width * 0.38) * Plasmoid.configuration.clockFontScale
+                    horizontalAlignment: Text.AlignHCenter
+                    verticalAlignment: Text.AlignVCenter
+                    font.pixelSize: Math.max(12, Math.min(parent.height * 0.75, parent.width * 0.38) * Plasmoid.configuration.clockFontScale)
+                    fontSizeMode: Text.Fit
+                    minimumPixelSize: 10
                 }
 
                 Item {
+                    id: analogDial
                     anchors.centerIn: parent
                     visible: Plasmoid.configuration.clockStyle === 1
-                    width: Math.min(parent.width, parent.height) * 0.92
-                    height: width
+                    readonly property real dialSize: Math.max(24, Math.min(parent.width, parent.height) * 0.92)
+                    width: dialSize
+                    height: dialSize
 
                     Rectangle {
                         anchors.fill: parent
                         radius: width / 2
                         color: "transparent"
-                        border.color: Qt.rgba(clockGridItem.activeTextColor.r, clockGridItem.activeTextColor.g, clockGridItem.activeTextColor.b, 0.2)
-                        border.width: 1.5
+                        border.color: Qt.rgba(clockGridItem.activeTextColor.r, clockGridItem.activeTextColor.g, clockGridItem.activeTextColor.b, 0.25)
+                        border.width: Math.max(1, analogDial.dialSize * 0.015)
 
                         Repeater {
                             model: 12
@@ -444,49 +529,62 @@ PlasmoidItem {
                                 rotation: index * 30
 
                                 Rectangle {
-                                    anchors.top: parent.top; anchors.topMargin: 3
+                                    anchors.top: parent.top; anchors.topMargin: Math.max(2, analogDial.dialSize * 0.03)
                                     anchors.horizontalCenter: parent.horizontalCenter
-                                    width: 2.5; height: 2.5; radius: 1.25
+                                    width: Math.max(2, analogDial.dialSize * 0.025)
+                                    height: width
+                                    radius: width / 2
                                     color: clockGridItem.activeTextColor
                                     visible: (Plasmoid.configuration.analogStyle === 1) || (Plasmoid.configuration.analogStyle === 2 && index % 3 !== 0)
                                 }
                                 Rectangle {
-                                    anchors.top: parent.top; anchors.topMargin: 2
+                                    anchors.top: parent.top; anchors.topMargin: Math.max(1.5, analogDial.dialSize * 0.02)
                                     anchors.horizontalCenter: parent.horizontalCenter
-                                    width: 1.5; height: 5
+                                    width: Math.max(1, analogDial.dialSize * 0.014)
+                                    height: Math.max(3, analogDial.dialSize * 0.05)
                                     color: clockGridItem.activeTextColor
                                     visible: Plasmoid.configuration.analogStyle === 3
                                 }
                                 Text {
                                     anchors.top: parent.top
-                                    anchors.topMargin: Plasmoid.configuration.analogStyle === 3 ? 7 : 2
+                                    anchors.topMargin: Plasmoid.configuration.analogStyle === 3 ? Math.max(5, analogDial.dialSize * 0.075) : Math.max(2, analogDial.dialSize * 0.025)
                                     anchors.horizontalCenter: parent.horizontalCenter
                                     text: index === 0 ? "12" : index
                                     color: clockGridItem.activeTextColor
-                                    font.pixelSize: Math.max(7, parent.height * (Plasmoid.configuration.analogStyle === 3 ? 0.085 : 0.11))
+                                    font.pixelSize: Math.max(6, analogDial.dialSize * (Plasmoid.configuration.analogStyle === 3 ? 0.085 : 0.11))
                                     font.family: Plasmoid.configuration.clockFontFamily
                                     font.weight: Font.DemiBold
                                     rotation: -index * 30
-                                    visible: (Plasmoid.configuration.analogStyle === 2 && index % 3 === 0) || (Plasmoid.configuration.analogStyle === 3)
+                                    visible: analogDial.dialSize >= 56 && ((Plasmoid.configuration.analogStyle === 2 && index % 3 === 0) || (Plasmoid.configuration.analogStyle === 3))
                                 }
                             }
                         }
 
                         Rectangle {
-                            width: 3.5; height: parent.height * 0.28; radius: 2
+                            width: Math.max(2, analogDial.dialSize * 0.032)
+                            height: parent.height * 0.28
+                            radius: width / 2
                             color: clockGridItem.activeTextColor
                             x: parent.width / 2 - width / 2; y: parent.height / 2 - height
                             transformOrigin: Item.Bottom
                             rotation: (root.currentTime.getHours() % 12 + root.currentTime.getMinutes() / 60) * 30
                         }
                         Rectangle {
-                            width: 2; height: parent.height * 0.38; radius: 1
+                            width: Math.max(1.5, analogDial.dialSize * 0.02)
+                            height: parent.height * 0.38
+                            radius: width / 2
                             color: clockGridItem.activeTextColor
                             x: parent.width / 2 - width / 2; y: parent.height / 2 - height
                             transformOrigin: Item.Bottom
                             rotation: root.currentTime.getMinutes() * 6
                         }
-                        Rectangle { width: 5; height: 5; radius: 2.5; color: clockGridItem.activeTextColor; anchors.centerIn: parent }
+                        Rectangle {
+                            width: Math.max(3.5, analogDial.dialSize * 0.045)
+                            height: width
+                            radius: width / 2
+                            color: clockGridItem.activeTextColor
+                            anchors.centerIn: parent
+                        }
                     }
                 }
             }
@@ -501,24 +599,31 @@ PlasmoidItem {
             blockPrefix: "date"
             isIsland: Plasmoid.configuration.dateIsland
             enableShadow: Plasmoid.configuration.dateShadow
-            capsuleColor: Plasmoid.configuration.dateCapsuleColor
+            capsuleColor: root.isCustomTheme
+                          ? Plasmoid.configuration.dateCapsuleColor
+                          : (root.isDarkTheme ? "#1e293b" : "#ffffff")
             capsuleOpacity: Plasmoid.configuration.dateCapsuleOpacity
             capsuleRadius: Plasmoid.configuration.dateCapsuleRadius
-            activeTextColor: Plasmoid.configuration.dateCustomTextColor
+            activeTextColor: root.isCustomTheme
+                             ? Plasmoid.configuration.dateCustomTextColor
+                             : (dateGridItem.isIsland
+                                ? (root.isColorDark(dateGridItem.capsuleColor) ? "#f8fafc" : "#0f172a")
+                                : root.effectiveTextColor)
 
             Item {
                 anchors.fill: parent
-                anchors.margins: 4
+                anchors.margins: Math.max(2, Math.round(4 * root.uiScale))
                 clip: true
 
                 Text {
-                    anchors.centerIn: parent
-                    width: parent.width
+                    anchors.fill: parent
                     text: root.getLocalizedDate()
                     font.weight: Font.DemiBold
                     font.family: Plasmoid.configuration.dateFontFamily
                     color: dateGridItem.activeTextColor
-                    font.pixelSize: 14 * Plasmoid.configuration.dateFontScale
+                    font.pixelSize: Math.max(10, Math.min(parent.height * 0.55, parent.width * 0.13) * Plasmoid.configuration.dateFontScale)
+                    fontSizeMode: Text.Fit
+                    minimumPixelSize: 8
                     horizontalAlignment: Text.AlignHCenter
                     verticalAlignment: Text.AlignVCenter
                     wrapMode: Text.Wrap
@@ -538,23 +643,36 @@ PlasmoidItem {
             isIsland: (Plasmoid.configuration.weatherIsland !== undefined) ? Plasmoid.configuration.weatherIsland : false
             enableShadow: Plasmoid.configuration.weatherShadow
 
-            capsuleColor: Plasmoid.configuration.weatherDynamicColor 
+            capsuleColor: Plasmoid.configuration.weatherDynamicColor
                           ? root.getWeatherCodeColor(root.currentWeatherCode)
-                          : Plasmoid.configuration.weatherCapsuleColor
+                          : (root.isCustomTheme
+                             ? Plasmoid.configuration.weatherCapsuleColor
+                             : (root.isDarkTheme ? "#1e293b" : "#fef3c7"))
 
             capsuleOpacity: Plasmoid.configuration.weatherCapsuleOpacity
             capsuleRadius: Plasmoid.configuration.weatherCapsuleRadius
 
-            activeTextColor: (weatherGridItem.isIsland && Plasmoid.configuration.weatherDynamicColor && !root.isCurrentDay)
-                             ? "#f8fafc"
-                             : Plasmoid.configuration.weatherCustomTextColor
+            readonly property bool surfaceIsDark: weatherGridItem.isIsland
+                                                  ? root.isColorDark(weatherGridItem.capsuleColor)
+                                                  : root.isDarkTheme
 
+            activeTextColor: {
+                if (weatherGridItem.isIsland && (Plasmoid.configuration.weatherDynamicColor || !root.isCustomTheme)) {
+                    return surfaceIsDark ? "#f8fafc" : "#0f172a";
+                }
+                return root.isCustomTheme ? Plasmoid.configuration.weatherCustomTextColor : root.effectiveTextColor;
+            }
+
+            readonly property color badgeSurfaceColor: surfaceIsDark ? Qt.rgba(1, 1, 1, 0.12) : Qt.rgba(0, 0, 0, 0.08)
             readonly property bool isWide: width > height * 1.35
+            readonly property bool isCompact: width < 125 || height < 105
+            readonly property bool showBadges: !isCompact && height > 112 && width >= 110
+            readonly property bool showForecast: !isCompact && height > 142 && width >= 115
             readonly property bool isNightAutoSky: Plasmoid.configuration.weatherDynamicColor && !root.isCurrentDay && (root.currentWeatherCode <= 2)
 
             Item {
                 anchors.fill: parent
-                anchors.margins: weatherGridItem.isIsland ? Math.max(6, weatherGridItem.capsuleRadius * 0.3) : 6
+                anchors.margins: weatherGridItem.isIsland ? Math.max(4, Math.min(16, weatherGridItem.capsuleRadius * 0.3)) : Math.max(3, Math.round(6 * root.uiScale))
                 clip: true
 
                 // ==============================================================
@@ -675,7 +793,7 @@ PlasmoidItem {
                                 y: modelData.ry * parent.height
                                 width: modelData.s; height: modelData.s
                                 radius: modelData.s / 2
-                                color: weatherGridItem.isIsland ? "#ffffff" : "#475569"
+                                color: weatherGridItem.surfaceIsDark ? "#ffffff" : "#475569"
                                 opacity: modelData.op
 
                                 SequentialAnimation on opacity {
@@ -705,7 +823,7 @@ PlasmoidItem {
                                 width: 1.5
                                 height: 10 + (index % 4) * 3
                                 radius: 0.75
-                                color: weatherGridItem.isIsland ? "#ffffff" : "#3b82f6"
+                                color: weatherGridItem.surfaceIsDark ? "#bae6fd" : "#3b82f6"
                                 opacity: 0.35 + (index % 3) * 0.15
                                 rotation: 14
 
@@ -737,7 +855,7 @@ PlasmoidItem {
                                 width: 3 + (index % 3) * 1.5
                                 height: width
                                 radius: width / 2
-                                color: weatherGridItem.isIsland ? "#ffffff" : "#94a3b8"
+                                color: weatherGridItem.surfaceIsDark ? "#ffffff" : "#94a3b8"
                                 opacity: 0.5 + (index % 3) * 0.2
 
                                 NumberAnimation on y {
@@ -866,26 +984,27 @@ PlasmoidItem {
                     // Rozetler
                     RowLayout {
                         Layout.alignment: Qt.AlignHCenter
-                        visible: weatherGridItem.height > 115
-                        spacing: 6
+                        visible: weatherGridItem.showBadges
+                        spacing: Math.max(4, Math.round(6 * root.uiScale))
 
                         Rectangle {
-                            radius: 10
-                            color: (weatherGridItem.isIsland && weatherGridItem.isNightAutoSky) ? Qt.rgba(1, 1, 1, 0.12) : Qt.rgba(0, 0, 0, 0.08)
-                            implicitWidth: nemRow.width + 12
-                            implicitHeight: nemRow.height + 6
+                            radius: Math.max(6, Math.round(10 * root.uiScale))
+                            color: weatherGridItem.badgeSurfaceColor
+                            implicitWidth: nemRow.width + Math.max(8, Math.round(12 * root.uiScale))
+                            implicitHeight: nemRow.height + Math.max(4, Math.round(6 * root.uiScale))
                             RowLayout {
                                 id: nemRow
                                 anchors.centerIn: parent
-                                spacing: 4
+                                spacing: Math.max(3, Math.round(4 * root.uiScale))
                                 Image {
                                     source: root.humidityIconSource
                                     sourceSize.width: 24; sourceSize.height: 24
-                                    Layout.preferredWidth: 12; Layout.preferredHeight: 12
+                                    Layout.preferredWidth: Math.max(10, Math.min(18, Math.round(12 * root.uiScale)))
+                                    Layout.preferredHeight: Layout.preferredWidth
                                 }
                                 Text {
                                     text: root.humidity
-                                    font.pixelSize: 10 * Plasmoid.configuration.weatherFontScale
+                                    font.pixelSize: Math.max(8, Math.min(15, 10 * root.uiScale * Plasmoid.configuration.weatherFontScale))
                                     font.weight: Font.Medium
                                     color: weatherGridItem.activeTextColor
                                     font.family: Plasmoid.configuration.weatherFontFamily
@@ -894,22 +1013,23 @@ PlasmoidItem {
                         }
 
                         Rectangle {
-                            radius: 10
-                            color: (weatherGridItem.isIsland && weatherGridItem.isNightAutoSky) ? Qt.rgba(1, 1, 1, 0.12) : Qt.rgba(0, 0, 0, 0.08)
-                            implicitWidth: ruzgarRow.width + 12
-                            implicitHeight: ruzgarRow.height + 6
+                            radius: Math.max(6, Math.round(10 * root.uiScale))
+                            color: weatherGridItem.badgeSurfaceColor
+                            implicitWidth: ruzgarRow.width + Math.max(8, Math.round(12 * root.uiScale))
+                            implicitHeight: ruzgarRow.height + Math.max(4, Math.round(6 * root.uiScale))
                             RowLayout {
                                 id: ruzgarRow
                                 anchors.centerIn: parent
-                                spacing: 4
+                                spacing: Math.max(3, Math.round(4 * root.uiScale))
                                 Image {
                                     source: root.windIconSource
                                     sourceSize.width: 24; sourceSize.height: 24
-                                    Layout.preferredWidth: 12; Layout.preferredHeight: 12
+                                    Layout.preferredWidth: Math.max(10, Math.min(18, Math.round(12 * root.uiScale)))
+                                    Layout.preferredHeight: Layout.preferredWidth
                                 }
                                 Text {
                                     text: root.windSpeed
-                                    font.pixelSize: 10 * Plasmoid.configuration.weatherFontScale
+                                    font.pixelSize: Math.max(8, Math.min(15, 10 * root.uiScale * Plasmoid.configuration.weatherFontScale))
                                     font.weight: Font.Medium
                                     color: weatherGridItem.activeTextColor
                                     font.family: Plasmoid.configuration.weatherFontFamily
@@ -924,25 +1044,25 @@ PlasmoidItem {
                     RowLayout {
                         Layout.fillWidth: true
                         Layout.alignment: Qt.AlignHCenter
-                        visible: weatherGridItem.height > 140
-                        spacing: 4
+                        visible: weatherGridItem.showForecast
+                        spacing: Math.max(3, Math.round(4 * root.uiScale))
 
                         Repeater {
                             model: root.dailyForecast
                             Rectangle {
                                 Layout.fillWidth: true
-                                Layout.preferredHeight: 48
-                                Layout.minimumWidth: 32
-                                radius: 8
-                                color: (weatherGridItem.isIsland && weatherGridItem.isNightAutoSky) ? Qt.rgba(1, 1, 1, 0.10) : Qt.rgba(0, 0, 0, 0.08)
+                                Layout.preferredHeight: Math.max(40, Math.min(72, weatherGridItem.height * 0.24))
+                                Layout.minimumWidth: 28
+                                radius: Math.max(6, Math.round(8 * root.uiScale))
+                                color: weatherGridItem.badgeSurfaceColor
 
                                 ColumnLayout {
                                     anchors.centerIn: parent
-                                    spacing: 2
+                                    spacing: Math.max(1, Math.round(2 * root.uiScale))
                                     Text {
                                         text: modelData.day
                                         color: weatherGridItem.activeTextColor
-                                        font.pixelSize: Math.max(9, 10 * Plasmoid.configuration.weatherFontScale)
+                                        font.pixelSize: Math.max(8, Math.min(14, 10 * root.uiScale * Plasmoid.configuration.weatherFontScale))
                                         font.weight: Font.Medium
                                         font.family: Plasmoid.configuration.weatherFontFamily
                                         Layout.alignment: Qt.AlignHCenter
@@ -950,14 +1070,15 @@ PlasmoidItem {
                                     Image {
                                         source: modelData.icon
                                         sourceSize.width: 48; sourceSize.height: 48
-                                        Layout.preferredWidth: 18; Layout.preferredHeight: 18
+                                        Layout.preferredWidth: Math.max(14, Math.min(28, Math.round(18 * root.uiScale)))
+                                        Layout.preferredHeight: Layout.preferredWidth
                                         fillMode: Image.PreserveAspectFit
                                         Layout.alignment: Qt.AlignHCenter
                                     }
                                     Text {
                                         text: modelData.max
                                         color: weatherGridItem.activeTextColor
-                                        font.pixelSize: Math.max(10, 11 * Plasmoid.configuration.weatherFontScale)
+                                        font.pixelSize: Math.max(9, Math.min(15, 11 * root.uiScale * Plasmoid.configuration.weatherFontScale))
                                         font.weight: Font.Bold
                                         font.family: Plasmoid.configuration.weatherFontFamily
                                         Layout.alignment: Qt.AlignHCenter
@@ -972,76 +1093,141 @@ PlasmoidItem {
                 RowLayout {
                     anchors.fill: parent
                     visible: weatherGridItem.isWide
-                    spacing: 10
+                    spacing: Math.max(6, Math.round(10 * root.uiScale))
                     z: 10
 
                     RowLayout {
                         Layout.alignment: Qt.AlignVCenter
-                        spacing: 8
+                        spacing: Math.max(5, Math.round(8 * root.uiScale))
                         Image {
                             source: root.weatherIconSource
                             sourceSize.width: 140; sourceSize.height: 140
-                            Layout.preferredWidth: Math.min(48, weatherGridItem.height * 0.58)
+                            Layout.preferredWidth: Math.max(24, Math.min(64, weatherGridItem.height * 0.58))
                             Layout.preferredHeight: Layout.preferredWidth
                         }
                         ColumnLayout {
                             spacing: -1
                             Text {
                                 text: root.currentTemp
-                                font.pixelSize: Math.min(28, weatherGridItem.height * 0.40) * Plasmoid.configuration.weatherFontScale
+                                font.pixelSize: Math.max(14, Math.min(36, weatherGridItem.height * 0.40) * Plasmoid.configuration.weatherFontScale)
                                 font.weight: Font.Bold
                                 color: weatherGridItem.activeTextColor
                                 font.family: Plasmoid.configuration.weatherFontFamily
                             }
                             Text {
                                 text: root.getCleanCityName()
-                                font.pixelSize: 11 * Plasmoid.configuration.weatherFontScale
-                                color: Qt.rgba(weatherGridItem.activeTextColor.r, weatherGridItem.activeTextColor.g, weatherGridItem.activeTextColor.b, 0.8)
+                                font.pixelSize: Math.max(9, Math.min(16, 11 * root.uiScale * Plasmoid.configuration.weatherFontScale))
+                                color: Qt.rgba(weatherGridItem.activeTextColor.r, weatherGridItem.activeTextColor.g, weatherGridItem.activeTextColor.b, 0.82)
                                 font.family: Plasmoid.configuration.weatherFontFamily
+                                elide: Text.ElideRight
                             }
                         }
                     }
 
                     ColumnLayout {
-                        visible: weatherGridItem.width > 200
+                        visible: weatherGridItem.width > 190
                         Layout.alignment: Qt.AlignVCenter
-                        spacing: 3
+                        spacing: Math.max(2, Math.round(3 * root.uiScale))
                         RowLayout {
                             spacing: 4
-                            Image { source: root.humidityIconSource; Layout.preferredWidth: 12; Layout.preferredHeight: 12 }
-                            Text { text: root.humidity; font.pixelSize: 10 * Plasmoid.configuration.weatherFontScale; color: weatherGridItem.activeTextColor }
+                            Image {
+                                source: root.humidityIconSource
+                                Layout.preferredWidth: Math.max(10, Math.min(16, Math.round(12 * root.uiScale)))
+                                Layout.preferredHeight: Layout.preferredWidth
+                            }
+                            Text {
+                                text: root.humidity
+                                font.pixelSize: Math.max(8, Math.min(14, 10 * root.uiScale * Plasmoid.configuration.weatherFontScale))
+                                color: weatherGridItem.activeTextColor
+                                font.family: Plasmoid.configuration.weatherFontFamily
+                            }
                         }
                         RowLayout {
                             spacing: 4
-                            Image { source: root.windIconSource; Layout.preferredWidth: 12; Layout.preferredHeight: 12 }
-                            Text { text: root.windSpeed; font.pixelSize: 10 * Plasmoid.configuration.weatherFontScale; color: weatherGridItem.activeTextColor }
+                            Image {
+                                source: root.windIconSource
+                                Layout.preferredWidth: Math.max(10, Math.min(16, Math.round(12 * root.uiScale)))
+                                Layout.preferredHeight: Layout.preferredWidth
+                            }
+                            Text {
+                                text: root.windSpeed
+                                font.pixelSize: Math.max(8, Math.min(14, 10 * root.uiScale * Plasmoid.configuration.weatherFontScale))
+                                color: weatherGridItem.activeTextColor
+                                font.family: Plasmoid.configuration.weatherFontFamily
+                            }
                         }
                     }
 
                     RowLayout {
                         Layout.fillWidth: true
                         Layout.alignment: Qt.AlignRight | Qt.AlignVCenter
-                        visible: weatherGridItem.width > 260
-                        spacing: 4
+                        visible: weatherGridItem.width > 255
+                        spacing: Math.max(3, Math.round(4 * root.uiScale))
 
                         Repeater {
                             model: root.dailyForecast
                             Rectangle {
-                                Layout.preferredWidth: 36
-                                Layout.preferredHeight: 44
-                                radius: 8
-                                color: (weatherGridItem.isIsland && weatherGridItem.isNightAutoSky) ? Qt.rgba(1, 1, 1, 0.10) : Qt.rgba(0, 0, 0, 0.06)
+                                Layout.preferredWidth: Math.max(32, Math.min(54, Math.round(38 * root.uiScale)))
+                                Layout.preferredHeight: Math.max(38, Math.min(62, weatherGridItem.height * 0.72))
+                                radius: Math.max(6, Math.round(8 * root.uiScale))
+                                color: weatherGridItem.badgeSurfaceColor
                                 ColumnLayout {
                                     anchors.centerIn: parent
                                     spacing: 1
-                                    Text { text: modelData.day; color: weatherGridItem.activeTextColor; font.pixelSize: 8 * Plasmoid.configuration.weatherFontScale; Layout.alignment: Qt.AlignHCenter }
-                                    Image { source: modelData.icon; Layout.preferredWidth: 14; Layout.preferredHeight: 14; Layout.alignment: Qt.AlignHCenter }
-                                    Text { text: modelData.max; color: weatherGridItem.activeTextColor; font.pixelSize: 9 * Plasmoid.configuration.weatherFontScale; font.weight: Font.Bold; Layout.alignment: Qt.AlignHCenter }
+                                    Text {
+                                        text: modelData.day
+                                        color: weatherGridItem.activeTextColor
+                                        font.pixelSize: Math.max(7, Math.min(12, 8.5 * root.uiScale * Plasmoid.configuration.weatherFontScale))
+                                        font.family: Plasmoid.configuration.weatherFontFamily
+                                        Layout.alignment: Qt.AlignHCenter
+                                    }
+                                    Image {
+                                        source: modelData.icon
+                                        Layout.preferredWidth: Math.max(12, Math.min(22, Math.round(14 * root.uiScale)))
+                                        Layout.preferredHeight: Layout.preferredWidth
+                                        Layout.alignment: Qt.AlignHCenter
+                                    }
+                                    Text {
+                                        text: modelData.max
+                                        color: weatherGridItem.activeTextColor
+                                        font.pixelSize: Math.max(8, Math.min(13, 9.5 * root.uiScale * Plasmoid.configuration.weatherFontScale))
+                                        font.weight: Font.Bold
+                                        font.family: Plasmoid.configuration.weatherFontFamily
+                                        Layout.alignment: Qt.AlignHCenter
+                                    }
                                 }
                             }
                         }
                     }
                 }
+            }
+        }
+
+        // Yeni sürüm bildirimi (yalnızca güncelleme mevcutsa küçük tıklanabilir rozet)
+        Rectangle {
+            visible: root.updateAvailable && Plasmoid.configuration.autoCheckUpdates
+            anchors.top: parent.top
+            anchors.right: parent.right
+            anchors.margins: Math.max(6, root.marginOffset * 0.6)
+            z: 60
+            height: 20
+            width: updateBadgeText.implicitWidth + 14
+            radius: 10
+            color: root.isDarkTheme ? Qt.rgba(0.23, 0.51, 0.96, 0.85) : Qt.rgba(0.15, 0.39, 0.92, 0.90)
+
+            Text {
+                id: updateBadgeText
+                anchors.centerIn: parent
+                text: "↑ " + root.latestReleaseTag
+                color: "#ffffff"
+                font.pixelSize: 10
+                font.weight: Font.DemiBold
+            }
+
+            MouseArea {
+                anchors.fill: parent
+                cursorShape: Qt.PointingHandCursor
+                onClicked: Qt.openUrlExternally("https://github.com/SIRIUS-B1T3/kglassc/releases/latest")
             }
         }
 
@@ -1057,6 +1243,13 @@ PlasmoidItem {
             running: true
             repeat: true
             onTriggered: fetchWeatherData()
+        }
+
+        Timer {
+            interval: 12 * 60 * 60 * 1000
+            running: Plasmoid.configuration.autoCheckUpdates
+            repeat: true
+            onTriggered: checkForReleaseUpdate()
         }
     }
 }

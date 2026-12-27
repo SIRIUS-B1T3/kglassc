@@ -28,6 +28,8 @@ Item {
     // --- DİĞER GRUPLARDAN GELEN ENJEKSİYONLARI YUTAN ALANLAR ---
     property var cfg_editMode
     property var cfg_language
+    property var cfg_themeMode
+    property var cfg_autoCheckUpdates
     property var cfg_cardRadius
     property var cfg_cardOpacity
     property var cfg_cardColor

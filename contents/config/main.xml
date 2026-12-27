@@ -9,6 +9,11 @@
   <group name="General">
     <entry name="editMode" type="Bool"><default>false</default></entry>
     <entry name="language" type="String"><default>tr</default></entry>
+    <entry name="themeMode" type="Int">
+      <!-- 0: Otomatik (Sistem Teması), 1: Aydınlık, 2: Karanlık, 3: Özel Renkler -->
+      <default>0</default>
+    </entry>
+    <entry name="autoCheckUpdates" type="Bool"><default>true</default></entry>
     <entry name="cardRadius" type="Int"><default>32</default></entry>
     <entry name="cardOpacity" type="Double"><default>0.52</default></entry>
     <entry name="cardColor" type="Color"><default>#ffffff</default></entry>

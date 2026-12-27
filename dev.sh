@@ -23,8 +23,12 @@ Komutlar:
   preview   (varsayılan) Önce doğrulama/lint çalıştırır, ardından plasmoidviewer ile açar
   check     Yalnızca metadata.json, main.xml ve QML (qmllint) kontrollerini çalıştırır
   watch     Dosyaları izler; her kayıtta otomatik lint yapıp plasmoidviewer'ı yeniler
+  package   Sürümlü .plasmoid kurulum paketi oluşturur (kglassc-vX.Y.Z.plasmoid)
   link      Projeyi ~/.local/share/plasma/plasmoids/$PLUGIN_ID dizinine sembolik bağlar
   reload    Gerçek Plasma masaüstünü (plasmashell) yeniler
+  update    scripts/updater.sh üzerinden son GitHub release'ine günceller
+  rollback  scripts/updater.sh üzerinden bir önceki sürüme geri döner
+  config    scripts/config-manager.py komutlarını çalıştırır (init|export|import|show|set|reset)
   help      Bu yardım mesajını gösterir
 EOF
 }
@@ -137,13 +141,28 @@ run_reload() {
     fi
 }
 
+run_package() {
+    run_checks
+    local ver
+    ver="$(python3 -c "import json; print(json.load(open('metadata.json'))['KPlugin']['Version'])")"
+    local out="kglassc-v${ver}.plasmoid"
+    rm -f "$out"
+    zip -r "$out" metadata.json contents LICENSE README.md >/dev/null
+    echo -e "${GREEN}OK -> Paket oluşturuldu: $out${NC}"
+}
+
 CMD="${1:-preview}"
+shift || true
 case "$CMD" in
     preview) run_preview ;;
     check|lint) run_checks ;;
     watch) run_watch ;;
+    package) run_package ;;
     link) run_link ;;
     reload) run_reload ;;
+    update) exec "$ROOT_DIR/scripts/updater.sh" update "$@" ;;
+    rollback) exec "$ROOT_DIR/scripts/updater.sh" rollback "$@" ;;
+    config) exec python3 "$ROOT_DIR/scripts/config-manager.py" "$@" ;;
     help|-h|--help) print_help ;;
     *)
         echo -e "${RED}Bilinmeyen komut: $CMD${NC}" >&2

@@ -9,6 +9,7 @@ KCM.SimpleKCM {
     id: root
 
     property alias cfg_editMode: editModeSwitch.checked
+    property alias cfg_themeMode: themeModeCombo.currentIndex
     property alias cfg_cardUseGradient: cardUseGradientSwitch.checked
     property alias cfg_cardColor: cardColorBtn.selectedColor
     property alias cfg_cardColor2: cardColor2Btn.selectedColor
@@ -56,6 +57,17 @@ KCM.SimpleKCM {
             Kirigami.FormData.label: i18n("Ana Kart Tasarımı")
         }
 
+        QQC2.ComboBox {
+            id: themeModeCombo
+            Kirigami.FormData.label: i18n("Tema Uyumu:")
+            model: [
+                i18n("Otomatik (Plasma Sistem Teması)"),
+                i18n("Aydınlık Tema"),
+                i18n("Karanlık Tema"),
+                i18n("Özel (Manuel Renkler)")
+            ]
+        }
+
         // 2. RENK VE GRADIENT
         QQC2.CheckBox {
             id: cardUseGradientSwitch
@@ -64,6 +76,7 @@ KCM.SimpleKCM {
         }
 
         RowLayout {
+            visible: themeModeCombo.currentIndex === 3
             Kirigami.FormData.label: cardUseGradientSwitch.checked ? i18n("1. Renk (Başlangıç):") : i18n("Kart Rengi:")
             spacing: 8
 
@@ -85,7 +98,7 @@ KCM.SimpleKCM {
         }
 
         RowLayout {
-            visible: cardUseGradientSwitch.checked
+            visible: themeModeCombo.currentIndex === 3 && cardUseGradientSwitch.checked
             Kirigami.FormData.label: i18n("2. Renk (Bitiş):")
             spacing: 8
 
@@ -151,6 +164,7 @@ KCM.SimpleKCM {
         }
 
         RowLayout {
+            visible: themeModeCombo.currentIndex === 3
             Kirigami.FormData.label: i18n("Kenarlık Rengi:")
             spacing: 8
 

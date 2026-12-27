@@ -1,6 +1,4 @@
-*.qmlc
-*.jsc
-.directory
-*~
-.vscode/
-.idea/
+*.plasmoid
+__pycache__/
+*.pyc
+.DS_Store

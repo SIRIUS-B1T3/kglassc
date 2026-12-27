@@ -22,4 +22,9 @@ ConfigModel {
         icon: "weather-clouds"
         source: "configWeather.qml"
     }
+    ConfigCategory {
+        name: "Sistem & Güncelleme"
+        icon: "system-software-update"
+        source: "configSystem.qml"
+    }
 }

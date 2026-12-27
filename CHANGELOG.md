@@ -2,6 +2,11 @@
 
 All notable changes to **kglassc** will be documented in this file.
 
+## [1.1.4] - 2026-12-27
+
+### Fixed
+- **Full Card Customization Preserved in Auto Theme**: Restored `Plasmoid.backgroundHints: PlasmaCore.Types.NoBackground` so corner radius (`cardRadius`), opacity (`cardOpacity`), border width (`cardBorderWidth`), gradient, and shadow settings always work in every theme mode, while **Auto (System Theme)** pulls the exact live KDE Plasma palette colors (`sysPalette.window` & `sysPalette.windowText`) without muddy self-blur.
+
 ## [1.1.3] - 2026-12-27
 
 ### Fixed

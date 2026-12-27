@@ -11,7 +11,7 @@ KCM.SimpleKCM {
 
     property string installedVersion: (typeof plasmoid !== "undefined" && plasmoid.metaData && plasmoid.metaData.version)
                                       ? plasmoid.metaData.version
-                                      : "1.1.3"
+                                      : "1.1.4"
     property string latestTag: ""
     property string releaseUrl: "https://github.com/SIRIUS-B1T3/kglassc/releases"
     property string statusText: i18n("Henüz kontrol edilmedi.")

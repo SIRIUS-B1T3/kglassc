@@ -9,9 +9,7 @@ PlasmoidItem {
     id: root
 
     preferredRepresentation: fullRepresentation
-    Plasmoid.backgroundHints: root.useNativePlasmaBg
-                              ? PlasmaCore.Types.DefaultBackground
-                              : PlasmaCore.Types.NoBackground
+    Plasmoid.backgroundHints: PlasmaCore.Types.NoBackground
 
     Plasmoid.contextualActions: [
         PlasmaCore.Action {
@@ -32,15 +30,13 @@ PlasmoidItem {
     readonly property int gridRows: 8
     readonly property real cardMinDim: Math.max(1, Math.min(root.width, root.height))
     readonly property real uiScale: Math.max(0.6, Math.min(2.2, Math.min(root.width / 380, root.height / 240)))
-    readonly property real marginOffset: root.useNativePlasmaBg
-                                         ? Math.max(2, Math.min(10, Math.round(cardMinDim * 0.02)))
-                                         : Math.max(4, Math.min(18, Math.round(cardMinDim * 0.042)))
+    readonly property real marginOffset: Math.max(4, Math.min(18, Math.round(cardMinDim * 0.042)))
     readonly property real cellWidth: Math.max(1, (root.width - (marginOffset * 2)) / gridCols)
     readonly property real cellHeight: Math.max(1, (root.height - (marginOffset * 2)) / gridRows)
     readonly property real effectiveCardRadius: Math.min(Plasmoid.configuration.cardRadius, cardMinDim / 2)
 
     // Aydınlık / Karanlık Sistem Teması Uyumu
-    // themeMode: 0 = Otomatik (Doğal Plasma KWin Camı), 1 = Aydınlık, 2 = Karanlık, 3 = Özel Renkler
+    // themeMode: 0 = Otomatik (Sistem Paleti), 1 = Aydınlık, 2 = Karanlık, 3 = Özel Renkler
     SystemPalette {
         id: sysPalette
         colorGroup: SystemPalette.Active
@@ -54,7 +50,6 @@ PlasmoidItem {
     }
 
     readonly property int themeMode: Plasmoid.configuration.themeMode !== undefined ? Plasmoid.configuration.themeMode : 0
-    readonly property bool useNativePlasmaBg: themeMode === 0
     readonly property bool isCustomTheme: themeMode === 3
     readonly property bool systemIsDark: {
         // 1. Öncelik: Qt 6.5+ resmi renk şeması (KDE Plasma 6 XDG/QPA ile canlı güncellenir)
@@ -76,18 +71,29 @@ PlasmoidItem {
     }
     readonly property bool isDarkTheme: (themeMode === 2) || (themeMode === 0 && systemIsDark)
 
-    readonly property color effectiveCardColor: isCustomTheme
-        ? Plasmoid.configuration.cardColor
-        : (isDarkTheme ? "#1e2024" : "#f8fafc")
-    readonly property color effectiveCardColor2: isCustomTheme
-        ? (Plasmoid.configuration.cardColor2 !== undefined ? Plasmoid.configuration.cardColor2 : Plasmoid.configuration.cardColor)
-        : (isDarkTheme ? "#282b30" : "#e2e8f0")
+    // Otomatik modda doğrudan Plasma'nın canlı pencere rengini alır; köşe/opaklık/kenarlık/gölge ayarları her modda çalışır
+    readonly property color effectiveCardColor: {
+        if (isCustomTheme) return Plasmoid.configuration.cardColor;
+        if (themeMode === 0) return sysPalette.window;
+        return isDarkTheme ? "#1e2024" : "#f8fafc";
+    }
+    readonly property color effectiveCardColor2: {
+        if (isCustomTheme) {
+            return Plasmoid.configuration.cardColor2 !== undefined
+                ? Plasmoid.configuration.cardColor2
+                : Plasmoid.configuration.cardColor;
+        }
+        if (themeMode === 0) {
+            return isDarkTheme ? Qt.lighter(sysPalette.window, 1.25) : Qt.darker(sysPalette.window, 1.08);
+        }
+        return isDarkTheme ? "#282b30" : "#e2e8f0";
+    }
     readonly property color effectiveCardBorderColor: isCustomTheme
         ? Plasmoid.configuration.cardBorderColor
         : (isDarkTheme ? "#ffffff" : "#0f172a")
-    readonly property real effectiveCardBorderAlpha: isCustomTheme ? 0.55 : (isDarkTheme ? 0.16 : 0.14)
-    readonly property color effectiveTextColor: useNativePlasmaBg
-        ? (isDarkTheme ? "#f3f4f6" : "#1e293b")
+    readonly property real effectiveCardBorderAlpha: isCustomTheme ? 0.55 : (isDarkTheme ? 0.18 : 0.14)
+    readonly property color effectiveTextColor: (themeMode === 0)
+        ? sysPalette.windowText
         : (isDarkTheme ? "#f8fafc" : "#1e293b")
     readonly property color effectiveSubtleSurface: isDarkTheme ? Qt.rgba(1, 1, 1, 0.08) : Qt.rgba(0, 0, 0, 0.06)
     readonly property color effectiveCapsuleBorder: isDarkTheme ? Qt.rgba(1, 1, 1, 0.16) : Qt.rgba(0, 0, 0, 0.12)
@@ -149,7 +155,7 @@ PlasmoidItem {
                     var res = JSON.parse(xhr.responseText);
                     if (res && res.tag_name) {
                         latestReleaseTag = res.tag_name;
-                        var currentVer = (Plasmoid.metaData && Plasmoid.metaData.version) ? Plasmoid.metaData.version : "1.1.3";
+                        var currentVer = (Plasmoid.metaData && Plasmoid.metaData.version) ? Plasmoid.metaData.version : "1.1.4";
                         updateAvailable = compareVersions(res.tag_name, currentVer) > 0;
                     }
                 } catch (e) {
@@ -381,11 +387,10 @@ PlasmoidItem {
     fullRepresentation: Item {
         anchors.fill: parent
 
-        // Ana Kart Cam Efekti (Otomatik modda doğal Plasma KWin bulanık arka planı kullanılır)
+        // Ana Kart Cam Efekti (Tüm köşe yuvarlaklığı, opaklık, kenarlık ve gölge ayarları her modda aktiftir)
         Item {
             id: glassContainer
             anchors.fill: parent
-            visible: !root.useNativePlasmaBg
 
             Rectangle {
                 id: glassBase
@@ -411,7 +416,7 @@ PlasmoidItem {
                 }
 
                 border.color: Qt.rgba(root.effectiveCardBorderColor.r, root.effectiveCardBorderColor.g, root.effectiveCardBorderColor.b, root.effectiveCardBorderAlpha)
-                border.width: Math.max(0, Math.min(Plasmoid.configuration.cardBorderWidth, root.isCustomTheme ? 6.0 : 1.0))
+                border.width: Plasmoid.configuration.cardBorderWidth
             }
 
             MultiEffect {

@@ -2,6 +2,12 @@
 
 All notable changes to **kglassc** will be documented in this file.
 
+## [1.1.3] - 2026-12-27
+
+### Fixed
+- **Native KDE Plasma KWin Blurred Background in Auto Mode**: When `themeMode` is set to **Auto (System Theme)**, `kglassc` now uses `Plasmoid.backgroundHints: PlasmaCore.Types.DefaultBackground` so the widget matches your Plasma panel and other desktop widgets with real KWin compositor wallpaper blur, borders, and colors.
+- **Removed Muddy Self-Blur on Custom Card**: Disabled `MultiEffect.blurEnabled` on `glassBase` in Light/Dark/Custom modes (keeping crisp shadow-only `MultiEffect`) and tuned Dark mode to neutral charcoal (`#1e2024`) to eliminate the fuzzy double-edged halo.
+
 ## [1.1.2] - 2026-12-27
 
 ### Fixed

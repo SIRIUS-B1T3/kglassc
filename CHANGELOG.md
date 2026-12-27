@@ -2,6 +2,14 @@
 
 All notable changes to **kglassc** will be documented in this file.
 
+## [1.1.1] - 2026-12-27
+
+### Added
+- **Automatic Offline Recovery & Backoff Retry**: Weather fetching now retries automatically (`5s → 10s → 15s → 25s → 45s → 60s`) when the system boots before internet is connected, instead of waiting the full refresh interval.
+- **Request Timeout Protection**: Added a 12-second timeout that aborts stalled `XMLHttpRequest` calls during early boot DNS/network initialization and schedules a retry.
+- **Manual Refresh**: Added a right-click **Refresh Weather** (`Hava Durumunu Yenile`) Plasma contextual action, and clicking the weather card while unloaded (`--°C`) triggers an immediate refresh instead of opening the browser.
+- **Deferred Release Check**: Automatically re-runs the GitHub release check once internet connectivity is confirmed by a successful weather fetch.
+
 ## [1.1.0] - 2026-12-27
 
 ### Added

@@ -68,7 +68,8 @@ It automatically adapts to **KDE Plasma Light and Dark themes**, scales its layo
   - **Classic** (centered icon) and **Modern** (side-by-side large icon & temperature) layouts.
   - Real-time **synodic moon phase** icons on clear nights.
   - Dynamic day/night capsule colors and animated atmospheric effects (sun halo/rays, drifting fog, twinkling stars, rain, snow).
-  - Clicking the weather card opens the localized Weather.com forecast page for the selected coordinates.
+  - Clicking the weather card opens the localized Weather.com forecast page for the selected coordinates (or retries immediately if offline).
+  - **Offline Recovery & Manual Refresh**: Automatically retries with exponential backoff (`5s → 10s → 15s → 25s → 45s → 60s`) and a 12-second request timeout when booting without internet, plus a right-click **Refresh Weather** context menu action.
 
 ### Central Configuration & Release Auto-Updater with Rollback
 - **Central Persistent Config (`~/.config/kglassc/config.json`)**: Managed by [`scripts/config-manager.py`](scripts/config-manager.py). Export, import, edit, and migrate settings safely without losing customizations on upgrades, reinstalls, or rollbacks.
@@ -130,7 +131,7 @@ sudo pacman -S --needed git plasma-sdk python zip
 Download the latest `.plasmoid` package from [Releases](https://github.com/SIRIUS-B1T3/kglassc/releases) and install it:
 
 ```bash
-kpackagetool6 --type Plasma/Applet --install kglassc-v1.1.0.plasmoid
+kpackagetool6 --type Plasma/Applet --install kglassc-v1.1.1.plasmoid
 ```
 
 ### Method 2: Symlink Installation (For Development)

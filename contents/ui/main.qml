@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Layouts
 import QtQuick.Effects
 import org.kde.kirigami as Kirigami
+import org.kde.plasma.core as PlasmaCore
 import org.kde.plasma.plasmoid
 
 PlasmoidItem {
@@ -9,6 +10,17 @@ PlasmoidItem {
 
     preferredRepresentation: fullRepresentation
     Plasmoid.backgroundHints: "NoBackground"
+
+    Plasmoid.contextualActions: [
+        PlasmaCore.Action {
+            text: Plasmoid.configuration.language === "en" ? "Refresh Weather" : "Hava Durumunu Yenile"
+            icon.name: "view-refresh"
+            onTriggered: {
+                root.weatherRetryStep = 0;
+                root.fetchWeatherData();
+            }
+        }
+    ]
 
     implicitWidth: 380
     implicitHeight: 240
@@ -62,8 +74,21 @@ PlasmoidItem {
     property string humidity: "--"
     property var currentTime: new Date()
     property var dailyForecast: []
+    property bool weatherLoaded: false
+    property bool isFetchingWeather: false
+    property int weatherRetryStep: 0
+    property var activeWeatherXhr: null
     property string latestReleaseTag: ""
     property bool updateAvailable: false
+    property bool releaseCheckDone: false
+
+    function scheduleWeatherRetry() {
+        var delaysSec = [5, 10, 15, 25, 45, 60];
+        var idx = Math.min(weatherRetryStep, delaysSec.length - 1);
+        weatherRetryTimer.interval = delaysSec[idx] * 1000;
+        weatherRetryStep = Math.min(weatherRetryStep + 1, delaysSec.length - 1);
+        weatherRetryTimer.restart();
+    }
 
     function compareVersions(a, b) {
         var pa = String(a || "0").replace(/^v/i, "").split(".");
@@ -84,17 +109,21 @@ PlasmoidItem {
         xhr.open("GET", "https://api.github.com/repos/SIRIUS-B1T3/kglassc/releases/latest");
         xhr.setRequestHeader("Accept", "application/vnd.github+json");
         xhr.onreadystatechange = function() {
-            if (xhr.readyState === XMLHttpRequest.DONE && xhr.status === 200) {
+            if (xhr.readyState !== XMLHttpRequest.DONE) return;
+            if (xhr.status === 200) {
+                releaseCheckDone = true;
                 try {
                     var res = JSON.parse(xhr.responseText);
                     if (res && res.tag_name) {
                         latestReleaseTag = res.tag_name;
-                        var currentVer = (Plasmoid.metaData && Plasmoid.metaData.version) ? Plasmoid.metaData.version : "1.1.0";
+                        var currentVer = (Plasmoid.metaData && Plasmoid.metaData.version) ? Plasmoid.metaData.version : "1.1.1";
                         updateAvailable = compareVersions(res.tag_name, currentVer) > 0;
                     }
                 } catch (e) {
                     console.warn("kglassc: güncelleme kontrolü ayrıştırılamadı:", e);
                 }
+            } else if (xhr.status === 404) {
+                releaseCheckDone = true;
             }
         };
         xhr.send();
@@ -211,13 +240,29 @@ PlasmoidItem {
         var lon = Plasmoid.configuration.selectedLon;
         if (lat === undefined || lon === undefined || isNaN(lat) || isNaN(lon)) return;
 
-        var weatherUrl = "https://api.open-meteo.com/v1/forecast?latitude=" + 
+        if (activeWeatherXhr) {
+            try { activeWeatherXhr.abort(); } catch (e) {}
+            activeWeatherXhr = null;
+        }
+
+        var weatherUrl = "https://api.open-meteo.com/v1/forecast?latitude=" +
                          lat + "&longitude=" + lon + "&current=temperature_2m,relative_humidity_2m,wind_speed_10m,weather_code,is_day&daily=weather_code,temperature_2m_max,temperature_2m_min&timezone=auto";
 
         var wXhr = new XMLHttpRequest();
+        activeWeatherXhr = wXhr;
+        isFetchingWeather = true;
+        weatherTimeoutTimer.restart();
+
         wXhr.open("GET", weatherUrl);
         wXhr.onreadystatechange = function() {
-            if (wXhr.readyState === XMLHttpRequest.DONE && wXhr.status === 200) {
+            if (wXhr.readyState !== XMLHttpRequest.DONE) return;
+            if (activeWeatherXhr !== wXhr) return;
+
+            weatherTimeoutTimer.stop();
+            activeWeatherXhr = null;
+            isFetchingWeather = false;
+
+            if (wXhr.status === 200) {
                 try {
                     var res = JSON.parse(wXhr.responseText);
                     if (res.current) {
@@ -227,6 +272,11 @@ PlasmoidItem {
                         weatherIconSource = mapToLocalSvgIcon(res.current.weather_code, isCurrentDay);
                         humidity = "%" + res.current.relative_humidity_2m;
                         windSpeed = Math.round(res.current.wind_speed_10m) + " km/h";
+                        weatherLoaded = true;
+                        weatherRetryStep = 0;
+                        weatherRetryTimer.stop();
+                    } else {
+                        scheduleWeatherRetry();
                     }
                     if (res.daily && res.daily.time) {
                         var upcoming = [];
@@ -239,12 +289,43 @@ PlasmoidItem {
                         }
                         dailyForecast = upcoming;
                     }
+                    if (weatherLoaded && !releaseCheckDone) {
+                        checkForReleaseUpdate();
+                    }
                 } catch (e) {
                     console.warn("kglassc: hava durumu verisi ayrıştırılamadı:", e);
+                    scheduleWeatherRetry();
                 }
+            } else {
+                // Ağ hazır değilse veya istek başarısızsa kısa aralıklarla tekrar dene
+                scheduleWeatherRetry();
             }
         };
         wXhr.send();
+    }
+
+    Timer {
+        id: weatherRetryTimer
+        interval: 5000
+        running: false
+        repeat: false
+        onTriggered: root.fetchWeatherData()
+    }
+
+    Timer {
+        id: weatherTimeoutTimer
+        interval: 12000
+        running: false
+        repeat: false
+        onTriggered: {
+            if (root.activeWeatherXhr) {
+                var stale = root.activeWeatherXhr;
+                root.activeWeatherXhr = null;
+                root.isFetchingWeather = false;
+                try { stale.abort(); } catch (e) {}
+                root.scheduleWeatherRetry();
+            }
+        }
     }
 
     Component.onCompleted: {
@@ -254,8 +335,14 @@ PlasmoidItem {
 
     Connections {
         target: Plasmoid.configuration
-        function onSelectedLatChanged() { fetchWeatherData() }
-        function onSelectedLonChanged() { fetchWeatherData() }
+        function onSelectedLatChanged() {
+            root.weatherRetryStep = 0;
+            fetchWeatherData();
+        }
+        function onSelectedLonChanged() {
+            root.weatherRetryStep = 0;
+            fetchWeatherData();
+        }
     }
 
     fullRepresentation: Item {
@@ -883,6 +970,11 @@ PlasmoidItem {
                     enabled: !Plasmoid.configuration.editMode
                     z: 30
                     onClicked: {
+                        if (!root.weatherLoaded) {
+                            root.weatherRetryStep = 0;
+                            root.fetchWeatherData();
+                            return;
+                        }
                         var lat = Number(Plasmoid.configuration.selectedLat);
                         var lon = Number(Plasmoid.configuration.selectedLon);
                         if (isNaN(lat) || isNaN(lon)) return;

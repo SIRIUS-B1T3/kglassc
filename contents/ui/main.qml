@@ -37,10 +37,36 @@ PlasmoidItem {
 
     // Aydınlık / Karanlık Sistem Teması Uyumu
     // themeMode: 0 = Otomatik (Sistem), 1 = Aydınlık, 2 = Karanlık, 3 = Özel Renkler
+    SystemPalette {
+        id: sysPalette
+        colorGroup: SystemPalette.Active
+    }
+
+    Item {
+        id: themeProbe
+        visible: false
+        Kirigami.Theme.inherit: false
+        Kirigami.Theme.colorSet: Kirigami.Theme.Window
+    }
+
     readonly property int themeMode: Plasmoid.configuration.themeMode !== undefined ? Plasmoid.configuration.themeMode : 0
     readonly property bool isCustomTheme: themeMode === 3
     readonly property bool systemIsDark: {
-        var bg = Kirigami.Theme.backgroundColor;
+        // 1. Öncelik: Qt 6.5+ resmi renk şeması (KDE Plasma 6 XDG/QPA ile canlı güncellenir)
+        if (Qt.styleHints && Qt.styleHints.colorScheme !== undefined) {
+            if (Qt.styleHints.colorScheme === Qt.ColorScheme.Dark) return true;
+            if (Qt.styleHints.colorScheme === Qt.ColorScheme.Light) return false;
+        }
+        // 2. Öncelik: Aktif sistem pencere paleti (SystemPalette)
+        var win = sysPalette.window;
+        var winLum = (0.299 * win.r + 0.587 * win.g + 0.114 * win.b);
+        var txt = sysPalette.windowText;
+        var txtLum = (0.299 * txt.r + 0.587 * txt.g + 0.114 * txt.b);
+        if (Math.abs(winLum - txtLum) > 0.1) {
+            return winLum < txtLum;
+        }
+        // 3. Yedek: Miras almayan Kirigami Window arka plan parlaklığı
+        var bg = themeProbe.Kirigami.Theme.backgroundColor;
         return (0.299 * bg.r + 0.587 * bg.g + 0.114 * bg.b) < 0.5;
     }
     readonly property bool isDarkTheme: (themeMode === 2) || (themeMode === 0 && systemIsDark)
@@ -116,7 +142,7 @@ PlasmoidItem {
                     var res = JSON.parse(xhr.responseText);
                     if (res && res.tag_name) {
                         latestReleaseTag = res.tag_name;
-                        var currentVer = (Plasmoid.metaData && Plasmoid.metaData.version) ? Plasmoid.metaData.version : "1.1.1";
+                        var currentVer = (Plasmoid.metaData && Plasmoid.metaData.version) ? Plasmoid.metaData.version : "1.1.2";
                         updateAvailable = compareVersions(res.tag_name, currentVer) > 0;
                     }
                 } catch (e) {

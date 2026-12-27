@@ -2,6 +2,11 @@
 
 All notable changes to **kglassc** will be documented in this file.
 
+## [1.1.2] - 2026-12-27
+
+### Fixed
+- **Live Automatic Dark / Light Theme Detection**: Replaced containment-inherited `Kirigami.Theme.backgroundColor` detection with a 3-layer reactive detector using `Qt.styleHints.colorScheme` (`Qt.ColorScheme.Dark` / `Light`), `SystemPalette` (`window` vs `windowText` luminance), and a non-inheriting `Kirigami.Theme.Window` probe so the card reliably switches between dark and light glass in KDE Plasma 6.
+
 ## [1.1.1] - 2026-12-27
 
 ### Added

@@ -131,7 +131,7 @@ sudo pacman -S --needed git plasma-sdk python zip
 Download the latest `.plasmoid` package from [Releases](https://github.com/SIRIUS-B1T3/kglassc/releases) and install it:
 
 ```bash
-kpackagetool6 --type Plasma/Applet --install kglassc-v1.1.1.plasmoid
+kpackagetool6 --type Plasma/Applet --install kglassc-v1.1.2.plasmoid
 ```
 
 ### Method 2: Symlink Installation (For Development)

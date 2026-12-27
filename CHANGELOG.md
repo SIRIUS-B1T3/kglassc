@@ -1,0 +1,25 @@
+# Changelog
+
+All notable changes to **kglassc** will be documented in this file.
+
+## [1.1.0] - 2026-12-27
+
+### Added
+- **Adaptive Light / Dark Theme Support**: Added `themeMode` (`Auto / System`, `Light`, `Dark`, `Custom`) tracking KDE Plasma's `Kirigami.Theme.backgroundColor` in real time, with automatic contrast adaptation for text, borders, shadows, capsules, badges, and atmospheric particles.
+- **Responsive Card Layout**: Added proportional scaling (`uiScale`, adaptive `marginOffset`, clamped `effectiveCardRadius`, `Text.Fit` typography, responsive analog dial geometry, and smart compact/vertical/wide weather breakpoints).
+- **Central Persistent Configuration (`~/.config/kglassc/config.json`)**: Added `scripts/config-manager.py` to export, import, migrate, and preserve all widget settings across upgrades, reinstalls, and rollbacks without resetting to defaults.
+- **Release-Based Automatic Updater & Rollback**: Added `scripts/updater.sh` supporting GitHub Release checks, `.plasmoid`/tarball upgrades, version snapshots in `~/.local/share/kglassc/backups/`, one-command rollback, and optional `systemd --user` daily auto-update timer.
+- **System & Updates Settings Tab (`configSystem.qml`)**: Added a dedicated settings category showing installed version, live GitHub Release check, auto-check toggle, and central config/rollback reference.
+- **Packaging Command**: Added `./dev.sh package`, `./dev.sh update`, `./dev.sh rollback`, and `./dev.sh config` shortcuts.
+
+## [1.0.0] - 2026-12-24
+
+### Added
+- Initial KDE Plasma 6 release of **kglassc** (`org.kwin6.camkart`) with glassmorphism card, free-form 12×8 grid layout, digital & 4-style analog clock, localized TR/EN date, Open-Meteo live weather & 3-day forecast, synodic moon phases, and dynamic atmospheric animations.
+- Added `dev.sh` local lint, preview, watch, symlink, and reload helper.
+
+### Fixed
+- Fixed vertical resize handle updating `liveRow` instead of `liveSpanY`.
+- Enabled free dragging and resizing beyond grid boundaries and prevented hidden config controls from clamping coordinates.
+- Fixed read-only `ComboBox` property bindings, `Plasmoid` reference errors in `configGeneral.qml`, duplicate `cfg_updateInterval`, and `cardGradientAngle` default value.
+- Implemented Classic vs Modern weather card vertical layouts and direct localized Weather.com link on click.

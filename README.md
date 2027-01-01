@@ -72,12 +72,16 @@ It automatically adapts to **KDE Plasma Light and Dark themes**, scales its layo
   - **Offline Recovery & Manual Refresh**: Automatically retries with exponential backoff (`5s → 10s → 15s → 25s → 45s → 60s`) and a 12-second request timeout when booting without internet, plus a right-click **Refresh Weather** context menu action.
 
 ### Central Configuration & Release Auto-Updater with Rollback
-- **Central Persistent Config (`~/.config/kglassc/config.json`)**: Managed by [`scripts/config-manager.py`](scripts/config-manager.py). Export, import, edit, and migrate settings safely without losing customizations on upgrades, reinstalls, or rollbacks.
-- **Release-Based Updater & Rollback (`scripts/updater.sh`)**:
-  - Checks GitHub Releases (`SIRIUS-B1T3/kglassc`), downloads `.plasmoid` packages (or release tarballs), backs up the current installation before upgrading, and automatically preserves/restores `~/.config/kglassc/config.json`.
-  - Roll back to any previous version snapshot with a single command.
-  - Optional `systemd --user` daily timer for unattended automatic updates.
-- **In-Widget Update Notification**: Optional background release check (`System & Updates` tab) displays a subtle clickable badge when a newer release is published.
+- **Central Persistent Config (`~/.config/kglassc/config.json`)**: Live in-widget [`ConfigStore.qml`](contents/ui/ConfigStore.qml) + CLI [`scripts/config-manager.py`](scripts/config-manager.py). Automatically saves and restores all settings across upgrades, reinstalls, rollbacks, and widget re-additions.
+- **In-Widget Update & Rollback Manager (`System & Updates` Tab)**: Ported from `kglassappstarter` (`Updater.qml` + `configSystem.qml`) with:
+  - GitHub Releases list with automatic **Atom XML + `curl` fallback** (immune to GitHub API 403 rate limits).
+  - One-click **Update**, **Reinstall**, or **Downgrade** to any published release, plus optional **automatic background installation** (`autoInstallUpdates`).
+  - Automatic **local version backups** (`~/.local/share/kglassc/backups/`, keeps last 3 versions) with total size display, **Open Folder**, **Restore**, **Delete**, and **Delete All** controls.
+  - Automatic Plasma restart with desktop notifications (`notify-send` / `gdbus`) before and after reload.
+- **Live Glass Blur & KWin Controls (`Blur & Effects` Tab)**:
+  - Bundled `kglassblur` (`KGlassBlur.BlurHelper`) C++ QML plugin with `updatePolish()` frame sync, `1px` anti-aliasing inset, and zero closing-animation flicker.
+  - Live desktop wallpaper frosted glass (`GlassBackground.qml`) that tracks global widget position in real time as you move or resize the widget.
+  - Direct **KWin Blur Strength (`1–15`)**, **KWin Noise Strength (`0–14`)**, contrast, intensity, saturation, and desktop wallpaper blur sliders.
 
 ---
 
@@ -87,23 +91,28 @@ It automatically adapts to **KDE Plasma Light and Dark themes**, scales its layo
 kglassc/
 ├── metadata.json                 # Plasma 6 applet metadata (Id: org.kwin6.camkart)
 ├── install.sh                    # One-command installer (latest release or main fallback)
-├── dev.sh                        # Local lint, preview, watch, package, symlink & reload helper
+├── dev.sh                        # Local lint, preview, watch, build-plugin, package, symlink & reload helper
 ├── CHANGELOG.md                  # Release history
+├── kglassblur/                   # C++ KF6::WindowSystem KWin blur plugin (KGlassBlur.BlurHelper)
 ├── scripts/
-│   ├── config-manager.py         # Central ~/.config/kglassc/config.json sync & migration tool
-│   └── updater.sh                # GitHub Release auto-updater, systemd timer & rollback tool
+│   ├── config-manager.py         # Central ~/.config/kglassc/config.json CLI sync & migration tool
+│   └── updater.sh                # CLI GitHub Release updater, systemd timer & rollback tool
 ├── contents/
 │   ├── config/
-│   │   ├── config.qml            # Configuration dialog categories (5 tabs)
+│   │   ├── config.qml            # Configuration dialog categories (6 tabs)
 │   │   └── main.xml              # KConfigXT configuration schema
 │   ├── icons/                    # Custom SVG icons (weather, wind, humidity, moon phases)
 │   └── ui/
 │       ├── main.qml              # Main plasmoid UI, adaptive theme, responsive grid & APIs
+│       ├── GlassBackground.qml   # Live position-tracking desktop wallpaper frosted glass layer
+│       ├── ConfigStore.qml       # Live ~/.config/kglassc/config.json persistence store
+│       ├── Updater.qml           # In-widget GitHub Releases updater, backup & rollback engine
 │       ├── configGeneral.qml     # Edit mode, theme mode, card appearance & language
+│       ├── configBlur.qml        # Background style, KWin blur strength/noise, contrast & wallpaper blur
 │       ├── configClock.qml       # Clock style, font, scale & capsule settings
 │       ├── configDate.qml        # Date format, font, scale & capsule settings
 │       ├── configWeather.qml     # Location search, layout, dynamic color & refresh interval
-│       └── configSystem.qml      # Release update status, auto-check toggle & central config info
+│       └── configSystem.qml      # Full release list, one-click update/downgrade & local backup manager
 ├── LICENSE
 └── README.md
 ```
@@ -131,7 +140,7 @@ sudo pacman -S --needed git plasma-sdk python zip
 Download the latest `.plasmoid` package from [Releases](https://github.com/SIRIUS-B1T3/kglassc/releases) and install it:
 
 ```bash
-kpackagetool6 --type Plasma/Applet --install kglassc-v1.2.0.plasmoid
+kpackagetool6 --type Plasma/Applet --install kglassc-v1.3.0.plasmoid
 ```
 
 ### Method 2: Symlink Installation (For Development)

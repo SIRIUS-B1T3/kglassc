@@ -30,6 +30,10 @@ Item {
     property var cfg_language
     property var cfg_themeMode
     property var cfg_autoCheckUpdates
+    property var cfg_autoInstallUpdates
+    property var cfg_createBackup
+    property var cfg_updateRepo
+    property var cfg_dismissedVersion
     property var cfg_cardRadius
     property var cfg_cardOpacity
     property var cfg_cardColor
@@ -73,6 +77,13 @@ Item {
     property var cfg_weatherRow
     property var cfg_weatherSpanX
     property var cfg_weatherSpanY
+
+    property var cfg_backgroundStyle
+    property var cfg_blurEnabled
+    property var cfg_blurContrast
+    property var cfg_blurIntensity
+    property var cfg_blurSaturation
+    property var cfg_wallpaperBlurAmount
 
     ListModel { id: searchResultsModel }
 

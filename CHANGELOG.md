@@ -2,6 +2,18 @@
 
 All notable changes to **kglassc** will be documented in this file.
 
+## [1.3.0] - 2027-01-01
+
+### Added
+- **Full In-Widget Update & Rollback Management (`Updater.qml` + `configSystem.qml`)**: Ported from `kglassappstarter` with GitHub Releases listing, automatic Atom XML + `curl` fallback (immune to API 403 rate limits), one-click Update / Reinstall / Downgrade per release, optional auto-install, local version backups (`~/.local/share/kglassc/backups/`, last 3 versions) with size display, Open Folder, Restore, Delete, Delete All, and automatic Plasma restart with desktop notifications.
+- **Live In-Widget Central Config Persistence (`ConfigStore.qml`)**: Automatically syncs all widget settings to `~/.config/kglassc/config.json` on change and hydrates them on startup so settings survive upgrades, rollbacks, and re-additions.
+- **`kglasscontrol` Blur Engine & Settings Tab (`kglassblur/` + `configBlur.qml` + `GlassBackground.qml`)**:
+  - Imported `kglassblur` (`KGlassBlur.BlurHelper`) with `QQuickItem::updatePolish()` frame sync, `1px` anti-aliasing inset, and zero closing-animation flicker.
+  - Added dedicated **Blur & Effects** settings tab with Background Style, Desktop Glass Blur, Contrast, Intensity, Saturation, and live KWin **Blur Strength (`1–15`)** & **Noise Strength (`0–14`)** controls.
+
+### Fixed
+- **Live Wallpaper Blur Tracking on Widget Move (`GlassBackground.qml`)**: Added global screen position tracking (`posWatchTimer` polling `mapToGlobal(0, 0)`) so moving or resizing the widget anywhere on the desktop immediately re-crops and blurs the exact wallpaper behind its new location instead of keeping the old position's blur.
+
 ## [1.2.0] - 2027-01-01
 
 ### Added

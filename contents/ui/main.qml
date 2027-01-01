@@ -3,13 +3,15 @@ import QtQuick.Layouts
 import QtQuick.Effects
 import org.kde.kirigami as Kirigami
 import org.kde.plasma.core as PlasmaCore
+import org.kde.plasma.plasma5support as P5Support
 import org.kde.plasma.plasmoid
 
 PlasmoidItem {
     id: root
 
     preferredRepresentation: fullRepresentation
-    Plasmoid.backgroundHints: PlasmaCore.Types.NoBackground
+    readonly property int backgroundStyle: Plasmoid.configuration.backgroundStyle !== undefined ? Plasmoid.configuration.backgroundStyle : 1
+    Plasmoid.backgroundHints: backgroundStyle === 0 ? PlasmaCore.Types.DefaultBackground : PlasmaCore.Types.NoBackground
 
     Plasmoid.contextualActions: [
         PlasmaCore.Action {
@@ -28,7 +30,7 @@ PlasmoidItem {
     // Kart Boyutuna Duyarlı (Responsive) Ölçekleme & 12x8 Mikro Izgara Matrisi
     readonly property int gridCols: 12
     readonly property int gridRows: 8
-    readonly property int cardShadowPad: Plasmoid.configuration.cardShadow ? 8 : 0
+    readonly property int cardShadowPad: (backgroundStyle !== 0 && Plasmoid.configuration.cardShadow) ? 10 : 0
     readonly property real cardMinDim: Math.max(1, Math.min(root.width - cardShadowPad * 2, root.height - cardShadowPad * 2))
     readonly property real uiScale: Math.max(0.6, Math.min(2.2, Math.min(root.width / 380, root.height / 240)))
     readonly property real marginOffset: cardShadowPad + Math.max(4, Math.min(18, Math.round(cardMinDim * 0.042)))
@@ -118,9 +120,75 @@ PlasmoidItem {
     property bool isFetchingWeather: false
     property int weatherRetryStep: 0
     property var activeWeatherXhr: null
-    property string latestReleaseTag: ""
-    property bool updateAvailable: false
+    readonly property string latestReleaseTag: updaterObj.latestRelease ? updaterObj.latestRelease.tag : ""
+    readonly property bool updateAvailable: updaterObj.updateAvailable
     property bool releaseCheckDone: false
+    property string activeWallpaperPath: ""
+
+    // Merkezi ayar deposu (~/.config/kglassc/config.json)
+    ConfigStore {
+        id: cfgStore
+        cfg: Plasmoid.configuration
+    }
+
+    // Tam özellikli GitHub Releases güncelleyici, otomatik kurulum & yerel yedek/geri alma yöneticisi
+    Updater {
+        id: updaterObj
+        repo: Plasmoid.configuration.updateRepo || "SIRIUS-B1T3/kglassc"
+        currentVersion: (Plasmoid && Plasmoid.metaData && Plasmoid.metaData.version)
+                        ? Plasmoid.metaData.version
+                        : "1.3.0"
+        createBackup: Plasmoid.configuration.createBackup !== undefined ? Plasmoid.configuration.createBackup : true
+        configStore: cfgStore
+        onReleasesChanged: if (releases && releases.length > 0) root.releaseCheckDone = true
+    }
+
+    Timer {
+        id: startupUpdateTimer
+        interval: 5000
+        running: Plasmoid.configuration.autoCheckUpdates && cfgStore.loaded
+        repeat: false
+        onTriggered: updaterObj.checkUpdates(!!Plasmoid.configuration.autoInstallUpdates)
+    }
+
+    Timer {
+        id: periodicUpdateTimer
+        interval: 2 * 60 * 60 * 1000
+        running: Plasmoid.configuration.autoCheckUpdates && cfgStore.loaded
+        repeat: true
+        onTriggered: updaterObj.checkUpdates(!!Plasmoid.configuration.autoInstallUpdates)
+    }
+
+    function checkForReleaseUpdate() {
+        if (!Plasmoid.configuration.autoCheckUpdates) return;
+        updaterObj.checkUpdates(!!Plasmoid.configuration.autoInstallUpdates);
+    }
+
+    // Masaüstü duvar kâğıdını oku (GlassBackground.qml için)
+    P5Support.DataSource {
+        id: wpReader
+        engine: "executable"
+        connectedSources: []
+        onNewData: function(src, data) {
+            wpReader.disconnectSource(src);
+            var out = (data["stdout"] || "").trim();
+            if (out !== "" && out !== root.activeWallpaperPath) {
+                root.activeWallpaperPath = out;
+            }
+        }
+    }
+
+    function refreshWallpaperPath() {
+        var cmd = "python3 -c \"import os,re,pathlib; p=pathlib.Path.home()/'.config/plasma-org.kde.plasma.desktop-appletsrc'; " +
+                  "t=p.read_text(encoding='utf-8',errors='ignore') if p.is_file() else ''; " +
+                  "m=re.findall(r'^Image=(.+)$',t,re.M); " +
+                  "img=(m[0].strip() if m else ''); " +
+                  "img=img[7:] if img.startswith('file://') else img; " +
+                  "p2=pathlib.Path(img); " +
+                  "imgs=sorted((p2/'contents/images').glob('*')) if p2.is_dir() and (p2/'contents/images').is_dir() else []; " +
+                  "print(str(imgs[-1]) if imgs else (str(p2) if p2.is_file() else ''))\"";
+        wpReader.connectSource(cmd);
+    }
 
     function scheduleWeatherRetry() {
         var delaysSec = [5, 10, 15, 25, 45, 60];
@@ -128,45 +196,6 @@ PlasmoidItem {
         weatherRetryTimer.interval = delaysSec[idx] * 1000;
         weatherRetryStep = Math.min(weatherRetryStep + 1, delaysSec.length - 1);
         weatherRetryTimer.restart();
-    }
-
-    function compareVersions(a, b) {
-        var pa = String(a || "0").replace(/^v/i, "").split(".");
-        var pb = String(b || "0").replace(/^v/i, "").split(".");
-        var len = Math.max(pa.length, pb.length);
-        for (var i = 0; i < len; i++) {
-            var na = parseInt(pa[i] || "0", 10) || 0;
-            var nb = parseInt(pb[i] || "0", 10) || 0;
-            if (na > nb) return 1;
-            if (na < nb) return -1;
-        }
-        return 0;
-    }
-
-    function checkForReleaseUpdate() {
-        if (!Plasmoid.configuration.autoCheckUpdates) return;
-        var xhr = new XMLHttpRequest();
-        xhr.open("GET", "https://api.github.com/repos/SIRIUS-B1T3/kglassc/releases/latest");
-        xhr.setRequestHeader("Accept", "application/vnd.github+json");
-        xhr.onreadystatechange = function() {
-            if (xhr.readyState !== XMLHttpRequest.DONE) return;
-            if (xhr.status === 200) {
-                releaseCheckDone = true;
-                try {
-                    var res = JSON.parse(xhr.responseText);
-                    if (res && res.tag_name) {
-                        latestReleaseTag = res.tag_name;
-                        var currentVer = (Plasmoid.metaData && Plasmoid.metaData.version) ? Plasmoid.metaData.version : "1.2.0";
-                        updateAvailable = compareVersions(res.tag_name, currentVer) > 0;
-                    }
-                } catch (e) {
-                    console.warn("kglassc: güncelleme kontrolü ayrıştırılamadı:", e);
-                }
-            } else if (xhr.status === 404) {
-                releaseCheckDone = true;
-            }
-        };
-        xhr.send();
     }
 
     // Sinodik Ay Evresi Hesaplayıcı
@@ -371,6 +400,7 @@ PlasmoidItem {
     Component.onCompleted: {
         fetchWeatherData();
         checkForReleaseUpdate();
+        refreshWallpaperPath();
     }
 
     Connections {
@@ -388,62 +418,109 @@ PlasmoidItem {
     fullRepresentation: Item {
         anchors.fill: parent
 
-        // Ana Kart Cam Efekti (Gerçek KWin6 Blur Behind + Scanline QRegion + Gölge Boşluğu Kırpma)
+        // Ana Kart Cam Efekti (kglasscontrol mimarisi: KGlassBlur.BlurHelper + GlassBackground + dış gölge + iç cam parıltısı)
         Item {
             id: glassContainer
             anchors.fill: parent
+            visible: root.backgroundStyle !== 0
 
-            Rectangle {
-                id: glassBase
+            // Çerçevesiz modlarda açık/koyu pencereler üzerinde kaybolmayı önleyen yumuşak dış gölge
+            Repeater {
+                model: root.cardShadowPad > 0 ? 5 : 0
+                delegate: Rectangle {
+                    required property int index
+                    readonly property real spread: (index + 1) * 2
+                    x: cardFrame.x - spread
+                    y: cardFrame.y - spread + Math.min(3, index * 0.7)
+                    width: cardFrame.width + spread * 2
+                    height: cardFrame.height + spread * 2
+                    radius: root.effectiveCardRadius + spread
+                    color: "transparent"
+                    border.width: 2.5
+                    border.color: Qt.rgba(0, 0, 0, (root.isDarkTheme ? 0.22 : 0.095) * (1 - index / 5.2))
+                }
+            }
+
+            Item {
+                id: cardFrame
                 anchors.fill: parent
                 anchors.margins: root.cardShadowPad
-                radius: root.effectiveCardRadius
 
-                gradient: Gradient {
-                    orientation: (Plasmoid.configuration.cardGradientAngle === 1) ? Gradient.Horizontal : Gradient.Vertical
-
-                    GradientStop {
-                        position: 0.0
-                        color: Qt.rgba(root.effectiveCardColor.r, root.effectiveCardColor.g, root.effectiveCardColor.b, Plasmoid.configuration.cardOpacity)
-                    }
-                    GradientStop {
-                        position: 1.0
-                        color: {
-                            if (Plasmoid.configuration.cardUseGradient) {
-                                return Qt.rgba(root.effectiveCardColor2.r, root.effectiveCardColor2.g, root.effectiveCardColor2.b, Plasmoid.configuration.cardOpacity);
-                            }
-                            return Qt.rgba(root.effectiveCardColor.r, root.effectiveCardColor.g, root.effectiveCardColor.b, Plasmoid.configuration.cardOpacity);
-                        }
+                // kglasscontrol'den aktarılan kglassblur (KGlassBlur.BlurHelper) canlı KWin blur eklentisi
+                property var nativeBlurItem: null
+                Component.onCompleted: {
+                    try {
+                        nativeBlurItem = Qt.createQmlObject(
+                            'import QtQuick\nimport "blur" as KGlassBlur\n' +
+                            'KGlassBlur.BlurHelper {\n' +
+                            '  anchors.fill: parent\n' +
+                            '  blurEnabled: root.backgroundStyle !== 0 && (Plasmoid.configuration.blurEnabled !== undefined ? Plasmoid.configuration.blurEnabled : true)\n' +
+                            '  radius: Math.round(root.effectiveCardRadius)\n' +
+                            '  contrast: Plasmoid.configuration.blurContrast || 1.05\n' +
+                            '  intensity: Plasmoid.configuration.blurIntensity || 1.0\n' +
+                            '  saturation: Plasmoid.configuration.blurSaturation || 1.15\n' +
+                            '}',
+                            cardFrame, "kglassBlurItem");
+                    } catch (e) {
+                        nativeBlurItem = null;
                     }
                 }
 
-                border.color: Qt.rgba(root.effectiveCardBorderColor.r, root.effectiveCardBorderColor.g, root.effectiveCardBorderColor.b, root.effectiveCardBorderAlpha)
-                border.width: Plasmoid.configuration.cardBorderWidth
-            }
+                Connections {
+                    target: root
+                    function onIsDarkThemeChanged() {
+                        if (cardFrame.nativeBlurItem) cardFrame.nativeBlurItem.reapply();
+                    }
+                    function onThemeModeChanged() {
+                        if (cardFrame.nativeBlurItem) cardFrame.nativeBlurItem.reapply();
+                    }
+                }
 
-            MultiEffect {
-                source: glassBase
-                anchors.fill: glassBase
-                visible: Plasmoid.configuration.cardShadow
-                blurEnabled: false
-                shadowEnabled: true
-                shadowColor: root.effectiveCardShadowColor
-                shadowBlur: 0.65
-                shadowVerticalOffset: 5
-            }
+                // Masaüstü duvar kâğıdı buzlu cam katmanı (GlassBackground.qml)
+                GlassBackground {
+                    anchors.fill: parent
+                    wallpaper: root.activeWallpaperPath
+                    radius: root.effectiveCardRadius
+                    blurAmount: Plasmoid.configuration.wallpaperBlurAmount !== undefined ? Plasmoid.configuration.wallpaperBlurAmount : 1.0
+                    active: root.backgroundStyle !== 0 && (Plasmoid.configuration.blurEnabled !== undefined ? Plasmoid.configuration.blurEnabled : true)
+                }
 
-            Loader {
-                id: kwinBlurLoader
-                active: true
-                asynchronous: false
-                source: Qt.resolvedUrl("KWinBlurBridge.qml")
-                onLoaded: {
-                    if (item) {
-                        item.targetItem = glassContainer;
-                        item.radius = Qt.binding(function() { return Math.round(root.effectiveCardRadius); });
-                        item.shadowPad = Qt.binding(function() { return root.cardShadowPad; });
-                        item.isDarkTheme = Qt.binding(function() { return root.isDarkTheme; });
-                        item.active = Qt.binding(function() { return Plasmoid.configuration.cardOpacity < 0.95; });
+                Rectangle {
+                    id: glassBase
+                    anchors.fill: parent
+                    radius: root.effectiveCardRadius
+                    antialiasing: true
+
+                    gradient: Gradient {
+                        orientation: (Plasmoid.configuration.cardGradientAngle === 1) ? Gradient.Horizontal : Gradient.Vertical
+
+                        GradientStop {
+                            position: 0.0
+                            color: Qt.rgba(root.effectiveCardColor.r, root.effectiveCardColor.g, root.effectiveCardColor.b, Plasmoid.configuration.cardOpacity)
+                        }
+                        GradientStop {
+                            position: 1.0
+                            color: {
+                                if (Plasmoid.configuration.cardUseGradient) {
+                                    return Qt.rgba(root.effectiveCardColor2.r, root.effectiveCardColor2.g, root.effectiveCardColor2.b, Plasmoid.configuration.cardOpacity);
+                                }
+                                return Qt.rgba(root.effectiveCardColor.r, root.effectiveCardColor.g, root.effectiveCardColor.b, Plasmoid.configuration.cardOpacity);
+                            }
+                        }
+                    }
+
+                    border.color: Qt.rgba(root.effectiveCardBorderColor.r, root.effectiveCardBorderColor.g, root.effectiveCardBorderColor.b, root.effectiveCardBorderAlpha)
+                    border.width: Math.max(1.0, Plasmoid.configuration.cardBorderWidth)
+
+                    // İnce iç cam parıltısı (kglasscontrol kart yüzeyi)
+                    Rectangle {
+                        anchors.fill: parent
+                        anchors.margins: 1
+                        antialiasing: true
+                        radius: Math.max(0, parent.radius - 1)
+                        color: "transparent"
+                        border.width: 1
+                        border.color: root.isDarkTheme ? Qt.rgba(1, 1, 1, 0.06) : Qt.rgba(1, 1, 1, 0.70)
                     }
                 }
             }
@@ -1375,7 +1452,13 @@ PlasmoidItem {
             MouseArea {
                 anchors.fill: parent
                 cursorShape: Qt.PointingHandCursor
-                onClicked: Qt.openUrlExternally("https://github.com/SIRIUS-B1T3/kglassc/releases/latest")
+                onClicked: {
+                    if (updaterObj.latestRelease && !updaterObj.installing) {
+                        updaterObj.installRelease(updaterObj.latestRelease);
+                    } else {
+                        Qt.openUrlExternally("https://github.com/" + (Plasmoid.configuration.updateRepo || "SIRIUS-B1T3/kglassc") + "/releases/latest");
+                    }
+                }
             }
         }
 
@@ -1391,13 +1474,6 @@ PlasmoidItem {
             running: true
             repeat: true
             onTriggered: fetchWeatherData()
-        }
-
-        Timer {
-            interval: 12 * 60 * 60 * 1000
-            running: Plasmoid.configuration.autoCheckUpdates
-            repeat: true
-            onTriggered: checkForReleaseUpdate()
         }
     }
 }

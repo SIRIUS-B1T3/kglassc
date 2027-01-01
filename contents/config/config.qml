@@ -8,6 +8,11 @@ ConfigModel {
         source: "configGeneral.qml"
     }
     ConfigCategory {
+        name: "Blur & Efektler"
+        icon: "preferences-desktop-effects"
+        source: "configBlur.qml"
+    }
+    ConfigCategory {
         name: "Saat Bloğu"
         icon: "preferences-system-time"
         source: "configClock.qml"

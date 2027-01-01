@@ -2,6 +2,7 @@
 __pycache__/
 *.pyc
 .DS_Store
-plugin/build/
-contents/ui/kglasscblur/libkglasscblurplugin.so
+kglassblur/build/
+contents/ui/blur/libkglassblur.so
+
 

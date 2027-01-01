@@ -143,21 +143,21 @@ run_reload() {
 }
 
 run_build_plugin() {
-    if [[ ! -f "$ROOT_DIR/plugin/CMakeLists.txt" ]]; then
+    if [[ ! -f "$ROOT_DIR/kglassblur/CMakeLists.txt" ]]; then
         return 0
     fi
     if ! command -v cmake >/dev/null 2>&1; then
-        echo -e "${YELLOW}UYARI: cmake bulunamadı; C++ KWin blur eklentisi derlenemedi.${NC}"
+        echo -e "${YELLOW}UYARI: cmake bulunamadı; kglassblur eklentisi derlenemedi.${NC}"
         return 0
     fi
-    echo -e "${CYAN}==> C++ KF6::WindowSystem KWin blur eklentisi derleniyor...${NC}"
+    echo -e "${CYAN}==> kglassblur (KGlassBlur) eklentisi derleniyor...${NC}"
     if command -v ninja >/dev/null 2>&1; then
-        cmake -B "$ROOT_DIR/plugin/build" -S "$ROOT_DIR/plugin" -G Ninja >/dev/null
+        cmake -B "$ROOT_DIR/kglassblur/build" -S "$ROOT_DIR/kglassblur" -G Ninja >/dev/null
     else
-        cmake -B "$ROOT_DIR/plugin/build" -S "$ROOT_DIR/plugin" >/dev/null
+        cmake -B "$ROOT_DIR/kglassblur/build" -S "$ROOT_DIR/kglassblur" >/dev/null
     fi
-    cmake --build "$ROOT_DIR/plugin/build"
-    echo -e "${GREEN}OK -> contents/ui/kglasscblur/libkglasscblurplugin.so hazır${NC}"
+    cmake --build "$ROOT_DIR/kglassblur/build"
+    echo -e "${GREEN}OK -> contents/ui/blur/libkglassblur.so hazır${NC}"
 }
 
 run_package() {

@@ -2,6 +2,13 @@
 
 All notable changes to **kglassc** will be documented in this file.
 
+## [1.2.0] - 2027-01-01
+
+### Added
+- **Real KWin 6 Blur Behind & Background Contrast (`KF6::WindowSystem` C++ QML Plugin)**: Added `plugin/` (`libkglasscblurplugin.so` + `qmldir`) implementing exact per-scanline rounded rectangle `QRegion` masking (`roundedRectRegion`) with shadow-padding clipping (`cardShadowPad`), eliminating rectangular corner blur bleed on both Wayland (`org_kde_kwin_blur_manager`) and X11 (`_KDE_NET_WM_BLUR_BEHIND_REGION`).
+- **Full KWin Blur Lifecycle Management (`KWinBlurBridge.qml`)**: Implements frame-0 transparent surface (`NoBackground`), `Qt.callLater` + 60 ms settle timer on show, live resize/radius/position updates, clean disable + timer stop on hide, and staggered 60 ms / 380 ms / 900 ms theme-change re-application, with safe fallback when KWin blur is unavailable.
+- **Plugin Build Command**: Added `./dev.sh build-plugin` (integrated automatically into `./dev.sh package`).
+
 ## [1.1.4] - 2026-12-27
 
 ### Fixed

@@ -15,7 +15,7 @@
     </entry>
     <entry name="autoCheckUpdates" type="Bool"><default>true</default></entry>
     <entry name="cardRadius" type="Int"><default>32</default></entry>
-    <entry name="cardOpacity" type="Double"><default>0.52</default></entry>
+    <entry name="cardOpacity" type="Double"><default>0.72</default></entry>
     <entry name="cardColor" type="Color"><default>#ffffff</default></entry>
     <entry name="cardBorderColor" type="Color"><default>#ffffff</default></entry>
     <entry name="cardBorderWidth" type="Double"><default>1.5</default></entry>

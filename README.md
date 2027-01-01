@@ -131,7 +131,7 @@ sudo pacman -S --needed git plasma-sdk python zip
 Download the latest `.plasmoid` package from [Releases](https://github.com/SIRIUS-B1T3/kglassc/releases) and install it:
 
 ```bash
-kpackagetool6 --type Plasma/Applet --install kglassc-v1.1.4.plasmoid
+kpackagetool6 --type Plasma/Applet --install kglassc-v1.2.0.plasmoid
 ```
 
 ### Method 2: Symlink Installation (For Development)
@@ -192,8 +192,9 @@ Before writing to `~/.config/plasma-org.kde.plasma.desktop-appletsrc`, `config-m
 ```bash
 ./dev.sh            # Validate metadata.json, main.xml, run qmllint, and open plasmoidviewer
 ./dev.sh watch      # Watch files and automatically re-lint & restart plasmoidviewer on save
-./dev.sh check      # Run JSON, XML, and qmllint validation only
-./dev.sh package    # Build a versioned kglassc-vX.Y.Z.plasmoid package
+./dev.sh check          # Run JSON, XML, and qmllint validation only
+./dev.sh build-plugin   # Compile C++ KF6::WindowSystem KWin blur-behind QML plugin
+./dev.sh package        # Build C++ plugin and package kglassc-vX.Y.Z.plasmoid
 ./dev.sh link       # Symlink repo into ~/.local/share/plasma/plasmoids/org.kwin6.camkart
 ./dev.sh reload     # Restart plasmashell to reload QML cache on the live desktop
 ```

@@ -28,9 +28,10 @@ PlasmoidItem {
     // Kart Boyutuna Duyarlı (Responsive) Ölçekleme & 12x8 Mikro Izgara Matrisi
     readonly property int gridCols: 12
     readonly property int gridRows: 8
-    readonly property real cardMinDim: Math.max(1, Math.min(root.width, root.height))
+    readonly property int cardShadowPad: Plasmoid.configuration.cardShadow ? 8 : 0
+    readonly property real cardMinDim: Math.max(1, Math.min(root.width - cardShadowPad * 2, root.height - cardShadowPad * 2))
     readonly property real uiScale: Math.max(0.6, Math.min(2.2, Math.min(root.width / 380, root.height / 240)))
-    readonly property real marginOffset: Math.max(4, Math.min(18, Math.round(cardMinDim * 0.042)))
+    readonly property real marginOffset: cardShadowPad + Math.max(4, Math.min(18, Math.round(cardMinDim * 0.042)))
     readonly property real cellWidth: Math.max(1, (root.width - (marginOffset * 2)) / gridCols)
     readonly property real cellHeight: Math.max(1, (root.height - (marginOffset * 2)) / gridRows)
     readonly property real effectiveCardRadius: Math.min(Plasmoid.configuration.cardRadius, cardMinDim / 2)
@@ -155,7 +156,7 @@ PlasmoidItem {
                     var res = JSON.parse(xhr.responseText);
                     if (res && res.tag_name) {
                         latestReleaseTag = res.tag_name;
-                        var currentVer = (Plasmoid.metaData && Plasmoid.metaData.version) ? Plasmoid.metaData.version : "1.1.4";
+                        var currentVer = (Plasmoid.metaData && Plasmoid.metaData.version) ? Plasmoid.metaData.version : "1.2.0";
                         updateAvailable = compareVersions(res.tag_name, currentVer) > 0;
                     }
                 } catch (e) {
@@ -387,7 +388,7 @@ PlasmoidItem {
     fullRepresentation: Item {
         anchors.fill: parent
 
-        // Ana Kart Cam Efekti (Tüm köşe yuvarlaklığı, opaklık, kenarlık ve gölge ayarları her modda aktiftir)
+        // Ana Kart Cam Efekti (Gerçek KWin6 Blur Behind + Scanline QRegion + Gölge Boşluğu Kırpma)
         Item {
             id: glassContainer
             anchors.fill: parent
@@ -395,6 +396,7 @@ PlasmoidItem {
             Rectangle {
                 id: glassBase
                 anchors.fill: parent
+                anchors.margins: root.cardShadowPad
                 radius: root.effectiveCardRadius
 
                 gradient: Gradient {
@@ -428,6 +430,22 @@ PlasmoidItem {
                 shadowColor: root.effectiveCardShadowColor
                 shadowBlur: 0.65
                 shadowVerticalOffset: 5
+            }
+
+            Loader {
+                id: kwinBlurLoader
+                active: true
+                asynchronous: false
+                source: Qt.resolvedUrl("KWinBlurBridge.qml")
+                onLoaded: {
+                    if (item) {
+                        item.targetItem = glassContainer;
+                        item.radius = Qt.binding(function() { return Math.round(root.effectiveCardRadius); });
+                        item.shadowPad = Qt.binding(function() { return root.cardShadowPad; });
+                        item.isDarkTheme = Qt.binding(function() { return root.isDarkTheme; });
+                        item.active = Qt.binding(function() { return Plasmoid.configuration.cardOpacity < 0.95; });
+                    }
+                }
             }
         }
 

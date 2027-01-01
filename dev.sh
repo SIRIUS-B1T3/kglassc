@@ -21,9 +21,10 @@ Kullanım: ./dev.sh [komut]
 
 Komutlar:
   preview   (varsayılan) Önce doğrulama/lint çalıştırır, ardından plasmoidviewer ile açar
-  check     Yalnızca metadata.json, main.xml ve QML (qmllint) kontrollerini çalıştırır
-  watch     Dosyaları izler; her kayıtta otomatik lint yapıp plasmoidviewer'ı yeniler
-  package   Sürümlü .plasmoid kurulum paketi oluşturur (kglassc-vX.Y.Z.plasmoid)
+  check        Yalnızca metadata.json, main.xml ve QML (qmllint) kontrollerini çalıştırır
+  build-plugin C++ KF6::WindowSystem KWin blur eklentisini derler
+  watch        Dosyaları izler; her kayıtta otomatik lint yapıp plasmoidviewer'ı yeniler
+  package      Eklentiyi derler ve sürümlü .plasmoid paketi oluşturur (kglassc-vX.Y.Z.plasmoid)
   link      Projeyi ~/.local/share/plasma/plasmoids/$PLUGIN_ID dizinine sembolik bağlar
   reload    Gerçek Plasma masaüstünü (plasmashell) yeniler
   update    scripts/updater.sh üzerinden son GitHub release'ine günceller
@@ -141,7 +142,26 @@ run_reload() {
     fi
 }
 
+run_build_plugin() {
+    if [[ ! -f "$ROOT_DIR/plugin/CMakeLists.txt" ]]; then
+        return 0
+    fi
+    if ! command -v cmake >/dev/null 2>&1; then
+        echo -e "${YELLOW}UYARI: cmake bulunamadı; C++ KWin blur eklentisi derlenemedi.${NC}"
+        return 0
+    fi
+    echo -e "${CYAN}==> C++ KF6::WindowSystem KWin blur eklentisi derleniyor...${NC}"
+    if command -v ninja >/dev/null 2>&1; then
+        cmake -B "$ROOT_DIR/plugin/build" -S "$ROOT_DIR/plugin" -G Ninja >/dev/null
+    else
+        cmake -B "$ROOT_DIR/plugin/build" -S "$ROOT_DIR/plugin" >/dev/null
+    fi
+    cmake --build "$ROOT_DIR/plugin/build"
+    echo -e "${GREEN}OK -> contents/ui/kglasscblur/libkglasscblurplugin.so hazır${NC}"
+}
+
 run_package() {
+    run_build_plugin
     run_checks
     local ver
     ver="$(python3 -c "import json; print(json.load(open('metadata.json'))['KPlugin']['Version'])")"
@@ -156,6 +176,7 @@ shift || true
 case "$CMD" in
     preview) run_preview ;;
     check|lint) run_checks ;;
+    build-plugin) run_build_plugin ;;
     watch) run_watch ;;
     package) run_package ;;
     link) run_link ;;
